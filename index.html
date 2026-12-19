@@ -1487,6 +1487,7 @@
             }
             try {
                 setSyncStatus('saving');
+                // 僅同步核心資料，不包含體積龐大的 actionHistory，避免超過 Google Sheets 單一儲存格 50,000 字元上限
                 const payload = {
                     monsters,
                     quests,
@@ -1497,20 +1498,23 @@
                     isQuestListMinimized,
                     showEffectiveInElemental,
                     isFarmingMode,
-                    actionHistory,
                     updatedAt: Date.now()
                 };
                 // 使用 text/plain 避免瀏覽器觸發 CORS 預檢 (preflight) 失敗
-                await fetch(gSheetSyncUrl, {
+                const res = await fetch(gSheetSyncUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify(payload),
                     redirect: 'follow'
                 });
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
                 setSyncStatus('saved');
             } catch (e) {
                 console.warn('儲存至 Google Sheets 失敗，已保存至本機:', e);
-                setSyncStatus('local');
+                setSyncStatus('error');
+                showToast('雲端寫入失敗，請檢查 Apps Script 權限或試算表狀態', 'error');
             }
         }
 
