@@ -162,16 +162,8 @@
     <!-- 訊息提示框 (取代 alert) -->
     <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-    <!-- 非同步狀態鎖定提示橫幅 (僅在同步中時顯示，本機模式自動隱藏) -->
-    <div id="sync-lock-banner" class="hidden max-w-[1600px] mx-auto px-3 sm:px-5 pt-3">
-        <div class="bg-amber-950/90 border border-amber-500/80 text-amber-200 text-xs font-bold px-3 py-2 rounded-xl flex items-center justify-center gap-2 shadow-lg">
-            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping shrink-0"></span>
-            <span id="sync-lock-banner-text">資料正在同步中，請稍候...</span>
-        </div>
-    </div>
-
     <!-- 主內容區：三欄式單頁緊湊版面 -->
-    <main id="main-workspace" class="max-w-[1600px] mx-auto px-3 sm:px-5 pt-3 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start transition-opacity duration-200">
+    <main id="main-workspace" class="max-w-[1600px] mx-auto px-3 sm:px-5 pt-3 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start transition-colors duration-300">
 
         <!-- 左側欄 (預設佔 5 欄，可完全收合至頂部)：今日地圖出現魔物總表 -->
         <section id="roster-section" class="lg:col-span-5 bg-mh-card border border-mh-border rounded-xl p-3 shadow-lg flex flex-col gap-2">
@@ -783,12 +775,8 @@
         let actionHistory = [];
         let isCloudSynced = false;
 
-        // 允許在「已同步」或「本機模式」下輸入
+        // 已移除非同步狀態下的輸入鎖定，始終允許操作
         function ensureSyncedBeforeInput() {
-            if (!isCloudSynced) {
-                showToast('資料正在同步中，請稍候再操作', 'info');
-                return false;
-            }
             return true;
         }
 
@@ -809,11 +797,9 @@
         function setSyncStatus(status) {
             const dot = document.getElementById('sync-dot');
             const text = document.getElementById('sync-text');
-            const workspace = document.getElementById('main-workspace');
-            const lockBanner = document.getElementById('sync-lock-banner');
-            const lockBannerText = document.getElementById('sync-lock-banner-text');
+            const body = document.body;
 
-            // 已同步或本機模式皆允許操作
+            // 已同步或本機模式皆視為正常狀態
             isCloudSynced = (status === 'saved' || status === 'local');
 
             if (dot && text) {
@@ -833,20 +819,15 @@
                 }
             }
 
-            if (workspace) {
-                if (isCloudSynced) {
-                    workspace.classList.remove('opacity-50', 'pointer-events-none', 'select-none');
-                    workspace.removeAttribute('aria-disabled');
-                    if (lockBanner) lockBanner.classList.add('hidden');
+            if (body) {
+                body.classList.add('transition-colors', 'duration-300');
+                body.classList.remove('bg-mh-bg', 'bg-[#162838]', 'bg-[#2b1014]');
+                if (status === 'saved') {
+                    body.classList.add('bg-mh-bg');
+                } else if (status === 'local') {
+                    body.classList.add('bg-[#162838]');
                 } else {
-                    workspace.classList.add('opacity-50', 'pointer-events-none', 'select-none');
-                    workspace.setAttribute('aria-disabled', 'true');
-                    if (lockBanner) {
-                        lockBanner.classList.remove('hidden');
-                        if (lockBannerText) {
-                            lockBannerText.textContent = '資料正在同步中，已暫時鎖定輸入...';
-                        }
-                    }
+                    body.classList.add('bg-[#2b1014]');
                 }
             }
         }
