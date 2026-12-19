@@ -1,0 +1,3077 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>魔物獵人：旅人 - 每日任務最優解與委託整合助手</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'sans-serif'],
+                    },
+                    colors: {
+                        mh: {
+                            bg: '#121417',
+                            card: '#1c2026',
+                            border: '#2d333b',
+                            gold: '#d4af37',
+                            goldHover: '#e5c158',
+                            amber: '#f59e0b',
+                            radiant: '#a855f7',
+                            capture: '#10b981',
+                            hunt: '#ef4444'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        html {
+            font-size: 18px;
+        }
+        @media (max-width: 640px) {
+            html {
+                font-size: 17px;
+            }
+        }
+        /* 自訂捲軸美化 */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #121417;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2d333b;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4b5563;
+        }
+        /* 匿名委託保底閃光特效 */
+        @keyframes pityGlowAmber {
+            0%, 100% {
+                box-shadow: 0 0 6px rgba(251, 191, 36, 0.35), inset 0 0 6px rgba(251, 191, 36, 0.2);
+                border-color: rgba(251, 191, 36, 0.75);
+            }
+            50% {
+                box-shadow: 0 0 16px rgba(251, 191, 36, 0.9), inset 0 0 10px rgba(251, 191, 36, 0.45);
+                border-color: rgba(253, 224, 71, 1);
+            }
+        }
+        @keyframes pityGlowPurple {
+            0%, 100% {
+                box-shadow: 0 0 6px rgba(192, 132, 252, 0.35), inset 0 0 6px rgba(192, 132, 252, 0.2);
+                border-color: rgba(192, 132, 252, 0.75);
+            }
+            50% {
+                box-shadow: 0 0 16px rgba(192, 132, 252, 0.95), inset 0 0 10px rgba(192, 132, 252, 0.45);
+                border-color: rgba(216, 180, 254, 1);
+            }
+        }
+        .pity-flash-amber {
+            animation: pityGlowAmber 1.2s infinite ease-in-out;
+            background: linear-gradient(135deg, rgba(69, 26, 3, 0.9), rgba(120, 53, 15, 0.65)) !important;
+        }
+        .pity-flash-purple {
+            animation: pityGlowPurple 1.2s infinite ease-in-out;
+            background: linear-gradient(135deg, rgba(59, 7, 100, 0.9), rgba(88, 28, 135, 0.65)) !important;
+        }
+        /* 手機橫屏 (Landscape) 解除頂部黏滯與容器高度限制，保留一致字體大小 */
+        @media (orientation: landscape) and (max-height: 560px) {
+            header {
+                position: static !important;
+            }
+            #solution-container,
+            #monster-roster-list,
+            #unique-monster-grid,
+            #quest-list {
+                max-height: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-mh-bg text-gray-100 min-h-screen font-sans antialiased selection:bg-mh-gold selection:text-black pb-6 text-base">
+
+    <!-- 頂部導航列 -->
+    <header class="top-0 z-30 bg-mh-card/95 backdrop-blur border-b border-mh-border shadow-lg">
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <!-- 標題區 -->
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl overflow-hidden border-2 border-mh-gold shadow bg-gray-800 shrink-0">
+                    <img src="https://mho.assets.garenanow.com/web/official_website/zh_tw/assets/img-mho_logo.png" alt="MH旅人" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='https://placehold.co/80x80/d4af37/121417?text=MH';">
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-base sm:text-lg font-black text-white tracking-tight truncate">
+                        <span class="text-mh-gold">魔物獵人：旅人助手 </span>
+                    </h1>
+                </div>
+            </div>
+
+            <!-- 功能按鈕列 -->
+            <div class="flex flex-wrap items-center gap-1.5">
+                <!-- 連線同步燈號 -->
+                <span id="sync-status" class="text-xs text-gray-300 bg-mh-bg border border-mh-border px-2.5 py-1.5 rounded-lg flex items-center gap-1.5">
+                    <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span id="sync-text" class="hidden md:inline">連線中...</span>
+                </span>
+
+                <!-- 魔物總表收合時顯示的展開按鈕 -->
+                <button type="button" id="header-expand-roster-btn" onclick="toggleRosterMinimize()" class="hidden px-2.5 py-1.5 bg-mh-gold hover:bg-mh-goldHover text-black text-xs font-black rounded-lg shadow transition flex items-center gap-1 cursor-pointer">
+                    <span>🗺️</span> 地圖魔物
+                </button>
+
+                <!-- 新增魔物 -->
+                <button type="button" onclick="openMonsterModal()" class="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-bold rounded-lg border border-gray-600 transition flex items-center gap-1 cursor-pointer">
+                    <span>➕</span> 魔物
+                </button>
+
+                <!-- 操作歷史 -->
+                <button type="button" onclick="openHistoryModal()" class="px-2.5 py-1.5 bg-amber-950/80 hover:bg-amber-900 text-amber-200 text-xs font-bold rounded-lg border border-amber-700/70 transition flex items-center gap-1 cursor-pointer">
+                    <span>🕒</span> 歷史
+                </button>
+
+                <!-- Google Sheets 跨裝置同步設定 -->
+                <button type="button" onclick="openSyncModal()" class="px-2.5 py-1.5 bg-teal-950/80 hover:bg-teal-900 text-teal-200 text-xs font-bold rounded-lg border border-teal-700/70 transition flex items-center gap-1 cursor-pointer">
+                    <span>☁️</span> 同步
+                </button>
+
+                <!-- 一鍵導出 / 導入 (跨版本共通) -->
+                <button type="button" onclick="openTransferModal('export')" class="px-2.5 py-1.5 bg-sky-950/80 hover:bg-sky-900 text-sky-200 text-xs font-bold rounded-lg border border-sky-700/70 transition flex items-center gap-1 cursor-pointer">
+                    <span>📤</span> 導出
+                </button>
+                <button type="button" onclick="openTransferModal('import')" class="px-2.5 py-1.5 bg-emerald-950/80 hover:bg-emerald-900 text-emerald-200 text-xs font-bold rounded-lg border border-emerald-700/70 transition flex items-center gap-1 cursor-pointer">
+                    <span>📥</span> 導入
+                </button>
+
+                <!-- 重置預設 -->
+                <button type="button" data-confirm="false" onclick="handleConfirmAction(this, 'reset')" class="px-2.5 py-1.5 bg-red-950/60 hover:bg-red-900/80 text-red-300 text-xs font-bold rounded-lg border border-red-800/60 transition cursor-pointer">
+                    重置
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 訊息提示框 (取代 alert) -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 非同步狀態鎖定提示橫幅 (僅在同步中時顯示，本機模式自動隱藏) -->
+    <div id="sync-lock-banner" class="hidden max-w-[1600px] mx-auto px-3 sm:px-5 pt-3">
+        <div class="bg-amber-950/90 border border-amber-500/80 text-amber-200 text-xs font-bold px-3 py-2 rounded-xl flex items-center justify-center gap-2 shadow-lg">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping shrink-0"></span>
+            <span id="sync-lock-banner-text">資料正在同步中，請稍候...</span>
+        </div>
+    </div>
+
+    <!-- 主內容區：三欄式單頁緊湊版面 -->
+    <main id="main-workspace" class="max-w-[1600px] mx-auto px-3 sm:px-5 pt-3 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start transition-opacity duration-200">
+
+        <!-- 左側欄 (預設佔 5 欄，可完全收合至頂部)：今日地圖出現魔物總表 -->
+        <section id="roster-section" class="lg:col-span-5 bg-mh-card border border-mh-border rounded-xl p-3 shadow-lg flex flex-col gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <h2 class="text-sm font-black text-white flex items-center gap-1 truncate">
+                        <span>🗺️</span> 今日地圖魔物
+                    </h2>
+                    <span class="text-xs text-gray-400 shrink-0">(<span id="active-monster-count" class="text-mh-gold font-bold">0/0</span>)</span>
+                </div>
+
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="toggleAllMonsters(true)" class="px-2 py-0.5 text-xs bg-emerald-950/70 hover:bg-emerald-900 text-emerald-200 rounded border border-emerald-700/60 transition cursor-pointer">全選</button>
+                    <button type="button" onclick="toggleAllMonsters(false)" class="px-2 py-0.5 text-xs bg-red-950/70 hover:bg-red-900 text-red-200 rounded border border-red-700/60 transition cursor-pointer">全不選</button>
+                    <button type="button" id="delete-mode-btn" onclick="toggleDeleteMode()" class="px-2 py-0.5 text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 rounded border border-gray-600 transition cursor-pointer" title="切換刪除模式">
+                        🗑️ 刪除
+                    </button>
+                    <button type="button" onclick="toggleRosterMinimize()" class="px-2 py-0.5 text-xs bg-mh-bg hover:bg-gray-800 text-mh-gold rounded border border-mh-border transition cursor-pointer" title="收合魔物總表">
+                        ▲ 收合
+                    </button>
+                </div>
+            </div>
+
+            <!-- 刪除模式提示條 -->
+            <div id="delete-mode-banner" class="hidden bg-red-950/80 border border-red-500/80 text-red-200 text-xs font-bold px-2.5 py-1.5 rounded-lg flex items-center justify-between">
+                <span>⚠️ 刪除模式開啟中：點擊下方任一魔物卡片即可從資料庫永久刪除</span>
+                <button type="button" onclick="toggleDeleteMode()" class="px-2 py-0.5 bg-red-600 hover:bg-red-500 text-white rounded text-[11px] font-bold cursor-pointer">退出刪除</button>
+            </div>
+
+            <!-- 地區快速篩選標籤 -->
+            <div id="region-filter-tabs" class="flex flex-wrap gap-1 pb-2 border-b border-mh-border">
+                <!-- 由 JS 動態生成 -->
+            </div>
+
+            <!-- 魔物列表容器 (極簡綠紅 PNG + 名稱 Tile) -->
+            <div id="monster-roster-list" class="space-y-2.5 max-h-[calc(100vh-175px)] overflow-y-auto pr-0.5">
+                <!-- 由 JS 動態生成 -->
+            </div>
+        </section>
+
+        <!-- 中間欄 (預設佔 4 欄，總表收合時自動擴展為 7 欄)：今日任務清單 & 推薦狩獵最優解方案 -->
+        <section id="quest-center-section" class="lg:col-span-4 flex flex-col gap-3">
+            <!-- 1. 任務輸入區 -->
+            <div class="bg-mh-card border border-mh-border rounded-xl p-3 shadow-lg">
+                <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h2 class="text-sm font-black text-white flex items-center gap-1">
+                            <span>📜</span> 今日任務 (<span id="quest-count" class="text-mh-gold">0</span>/10)
+                        </h2>
+                        <!-- 已完成今日任務 Toggle 切換按鈕 -->
+                        <button type="button" id="farming-mode-toggle-btn" onclick="toggleFarmingMode()" class="px-2.5 py-0.5 text-xs font-bold rounded-full border transition flex items-center gap-1.5 bg-mh-bg hover:bg-gray-800 text-gray-300 border-gray-600 cursor-pointer" title="切換至自由刷素材/元素集中狩獵模式">
+                            <span id="farming-mode-indicator" class="w-2 h-2 rounded-full bg-gray-500"></span>
+                            <span id="farming-mode-label">去刷怪</span>
+                        </button>
+                    </div>
+                    <div class="flex gap-1">
+                        <button type="button" data-confirm="false" onclick="handleConfirmAction(this, 'clear')" class="px-2 py-0.5 text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-600 rounded transition cursor-pointer">
+                            清空
+                        </button>
+                        <button type="button" id="quest-minimize-btn" onclick="toggleQuestListMinimize()" class="px-2 py-0.5 text-xs bg-mh-bg hover:bg-gray-800 text-mh-gold rounded border border-mh-border transition cursor-pointer" title="收合或展開已輸入的任務清單">
+                            ▲ 收合
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 新增任務表單 (收合時仍保留顯示，方便隨時新增任務) -->
+                <div class="bg-mh-bg/80 p-2 rounded-lg border border-mh-border">
+                    <div class="grid grid-cols-12 gap-1.5 items-end">
+                        <!-- 目標地區 -->
+                        <div class="col-span-4" id="q-region-wrapper">
+                            <label class="block text-[11px] text-gray-400 mb-0.5">目標地區</label>
+                            <select id="q-region" class="w-full bg-mh-card border border-gray-600 rounded-md px-1.5 py-0.5 text-xs text-white focus:outline-none focus:border-mh-gold">
+                                <!-- 動態填入 -->
+                            </select>
+                        </div>
+
+                        <!-- 任務條件類型 (捕獲在狩獵前面，精簡文字) -->
+                        <div class="col-span-3">
+                            <label class="block text-[11px] text-gray-400 mb-0.5">條件類型</label>
+                            <select id="q-type" onchange="handleQuestTypeChange()" class="w-full bg-mh-card border border-gray-600 rounded-md px-1.5 py-0.5 text-xs text-white focus:outline-none focus:border-mh-gold">
+                                <option value="region_capture">捕獲</option>
+                                <option value="region_hunt">狩獵</option>
+                                <option value="weapon_melee">近距離</option>
+                                <option value="weapon_ranged">遠距離</option>
+                            </select>
+                        </div>
+
+                        <!-- 魔物種類選擇 -->
+                        <div class="col-span-3" id="q-species-wrapper">
+                            <label class="block text-[11px] text-gray-400 mb-0.5">魔物種類</label>
+                            <select id="q-species" class="w-full bg-mh-card border border-gray-600 rounded-md px-1.5 py-0.5 text-xs text-white focus:outline-none focus:border-mh-gold">
+                                <!-- 動態填入 -->
+                            </select>
+                        </div>
+
+                        <!-- 新增按鈕 -->
+                        <div class="col-span-2">
+                            <button type="button" onclick="addQuest()" class="w-full bg-mh-gold hover:bg-mh-goldHover text-black font-black py-1 px-1 rounded-md text-xs transition shadow active:scale-95 cursor-pointer">
+                                +加入
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 可收合的已加入任務列表區 -->
+                <div id="quest-collapsible-body" class="mt-2.5">
+                    <div id="quest-list" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-[180px] overflow-y-auto pr-0.5">
+                        <!-- 由 JS 動態生成 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 最優解計算結果區 / 元素弱點分類狩獵路線 -->
+            <div class="bg-mh-card border border-mh-gold/50 rounded-xl p-3 shadow-lg">
+                <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2 pb-1.5 border-b border-mh-border">
+                    <h2 id="solution-section-title" class="text-base font-black text-mh-gold flex items-center gap-1.5">
+                        <span>✨</span> 狩獵方案
+                    </h2>
+                    <div class="flex items-center gap-1.5">
+                        <!-- 顯示有效魔物 Toggle 按鈕 (僅元素弱點分類路線模式下顯示，預設關閉僅顯示非常有效) -->
+                        <button type="button" id="show-effective-toggle-btn" onclick="toggleShowEffectiveMonsters()" class="hidden px-2.5 py-0.5 text-xs font-bold rounded-full border transition flex items-center gap-1.5 bg-mh-bg hover:bg-gray-800 text-gray-300 border-gray-600 cursor-pointer" title="切換是否顯示一般「有效」弱點的魔物">
+                            <span id="show-effective-indicator" class="w-2 h-2 rounded-full bg-gray-500"></span>
+                            <span>+有效</span>
+                        </button>
+                        <div id="solution-badge" class="hidden px-2.5 py-0.5 bg-mh-gold/20 border border-mh-gold text-mh-gold rounded-full text-xs font-bold">
+                            出擊 0 場
+                        </div>
+                    </div>
+                </div>
+
+                <div id="solution-container" class="space-y-2.5 max-h-[calc(100vh-370px)] min-h-[220px] overflow-y-auto pr-0.5">
+                    <div class="text-center py-4 text-gray-500 text-sm">
+                        請在上方新增任務，系統將即時計算最佳狩獵路線。
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 右側欄 (預設佔 3 欄，總表收合時自動擴展為 5 欄)：MH旅人匿名委託 -->
+        <section id="commission-right-section" class="lg:col-span-3 bg-mh-card border border-mh-border rounded-xl p-3 shadow-lg flex flex-col gap-2.5">
+            <!-- 委託標題列：把 1萬/3萬/20萬 3個按鈕縮窄並放到標題與重置之間 -->
+            <div class="flex flex-wrap items-center justify-between gap-1.5 pb-2 border-b border-mh-border">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <div class="w-7 h-7 rounded-full overflow-hidden border border-blue-500 shrink-0 bg-slate-800">
+                        <img src="https://i.imgur.com/z3VABti.jpeg" alt="委託頭像" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='https://placehold.co/60x60/2563eb/ffffff?text=G';">
+                    </div>
+                    <h2 class="text-sm font-black text-white truncate">匿名委託</h2>
+                </div>
+
+                <!-- 縮窄的 3 個快捷按鈕 -->
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="recordNextComm(1)" class="px-2 py-1 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded text-xs transition flex items-center gap-1 cursor-pointer" title="記錄 1萬 (藍)">
+                        <span class="w-2 h-2 rounded-full bg-blue-200 inline-block"></span>1萬
+                    </button>
+                    <button type="button" onclick="recordNextComm(2)" class="px-2 py-1 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded text-xs transition flex items-center gap-1 cursor-pointer" title="記錄 3萬 (紫)">
+                        <span class="w-2 h-2 rounded-full bg-purple-200 inline-block"></span>3萬
+                    </button>
+                    <button type="button" onclick="recordNextComm(3)" class="px-2 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded text-xs transition flex items-center gap-1 cursor-pointer" title="記錄 20萬 (黃)">
+                        <span class="w-2 h-2 rounded-full bg-amber-100 inline-block"></span>20萬
+                    </button>
+                </div>
+
+                <button type="button" data-confirm="false" onclick="handleConfirmAction(this, 'reset_comm')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded text-xs border border-slate-700 transition shrink-0 cursor-pointer">
+                    🔄 重置
+                </button>
+            </div>
+
+            <!-- 4 個統計 Tile 並排：(已使用次數)(淨利 / 虧損)(總花費銀幣)(總獲得銀幣) -->
+            <div class="grid grid-cols-4 gap-1.5 text-center">
+                <div class="bg-mh-bg border border-mh-border rounded-lg p-1.5 flex flex-col justify-center">
+                    <div class="text-gray-400 text-[11px] leading-tight truncate">已使用次數</div>
+                    <div id="comm-stat-count" class="text-sm font-black text-white mt-0.5">0/40</div>
+                </div>
+                <div class="bg-mh-bg border border-mh-border rounded-lg p-1.5 flex flex-col justify-center">
+                    <div class="text-gray-400 text-[11px] leading-tight truncate">淨利 / 虧損</div>
+                    <div id="comm-stat-profit" class="text-sm font-black text-white mt-0.5 truncate">0</div>
+                </div>
+                <div class="bg-mh-bg border border-mh-border rounded-lg p-1.5 flex flex-col justify-center">
+                    <div class="text-gray-400 text-[11px] leading-tight truncate">總花費銀幣</div>
+                    <div id="comm-stat-cost" class="text-sm font-bold text-slate-200 mt-0.5 truncate">0</div>
+                </div>
+                <div class="bg-mh-bg border border-mh-border rounded-lg p-1.5 flex flex-col justify-center">
+                    <div class="text-gray-400 text-[11px] leading-tight truncate">總獲得銀幣</div>
+                    <div id="comm-stat-earned" class="text-sm font-bold text-emerald-400 mt-0.5 truncate">0</div>
+                </div>
+            </div>
+
+            <!-- 5 個保底與任務次數 Tile 並排：[20萬保底][3萬保底][1萬任務][3萬任務][20萬任務] -->
+            <div class="grid grid-cols-5 gap-1 text-center">
+                <div id="comm-pity-box-200k" class="bg-mh-bg border border-mh-border rounded-lg p-1.5 flex flex-col justify-between transition-all">
+                    <div class="text-amber-400 text-[11px] font-bold leading-tight">20萬保底</div>
+                    <div id="comm-pity-200k" class="text-xs font-black text-amber-200 mt-0.5 leading-tight">剩20次</div>
+                </div>
+                <div id="comm-pity-box-30k" class="bg-mh-bg border border-mh-border rounded-lg p-1.5 flex flex-col justify-between transition-all">
+                    <div class="text-purple-400 text-[11px] font-bold leading-tight">3萬保底</div>
+                    <div id="comm-pity-30k" class="text-xs font-black text-purple-200 mt-0.5 leading-tight">剩10次</div>
+                </div>
+                <div class="bg-blue-950/40 border border-blue-900/50 rounded-lg p-1.5 flex flex-col justify-between">
+                    <div class="text-blue-400 text-[11px] font-bold leading-tight">1萬任務</div>
+                    <div id="comm-count-10k" class="text-xs font-black text-white mt-0.5">0次</div>
+                </div>
+                <div class="bg-purple-950/40 border border-purple-900/50 rounded-lg p-1.5 flex flex-col justify-between">
+                    <div class="text-purple-400 text-[11px] font-bold leading-tight">3萬任務</div>
+                    <div id="comm-count-30k" class="text-xs font-black text-white mt-0.5">0次</div>
+                </div>
+                <div class="bg-amber-950/40 border border-amber-900/50 rounded-lg p-1.5 flex flex-col justify-between">
+                    <div class="text-amber-400 text-[11px] font-bold leading-tight">20萬任務</div>
+                    <div id="comm-count-200k" class="text-xs font-black text-white mt-0.5">0次</div>
+                </div>
+            </div>
+
+            <!-- 1 - 40 格迷你狀態網格 (窄版面 5 欄 / 闊版面 10 欄) -->
+            <div class="bg-mh-bg border border-mh-border rounded-lg p-1.5">
+                <div class="flex items-center justify-between text-[11px] text-gray-400 mb-1">
+                    <span>1-40 格狀態 (點擊切換)</span>
+                    <span>黑:無 藍:1萬 紫:3萬 黃:20萬</span>
+                </div>
+                <div id="comm-grid-container" class="grid grid-cols-5 lg:grid-cols-10 gap-0.5">
+                    <!-- 由 JS 動態生成 40 個迷你方格 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 右側欄替代模式 (開啟「已完成今日任務」時顯示)：無分地區目標魔物選擇表 (36隻) -->
+        <section id="farming-target-section" class="hidden lg:col-span-3 bg-mh-card border border-mh-gold/60 rounded-xl p-3 shadow-lg flex flex-col gap-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-1.5 pb-2 border-b border-mh-border">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <h2 class="text-sm font-black text-mh-gold truncate">🎯 目標狩獵魔物總表</h2>
+                    <span class="text-xs text-gray-400 shrink-0">(<span id="wanted-monster-count" class="text-emerald-400 font-bold">0</span>/<span id="unique-monster-total">36</span> 已選)</span>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button type="button" onclick="toggleAllWantedMonsters(true)" class="px-2 py-0.5 text-xs bg-emerald-950/70 hover:bg-emerald-900 text-emerald-200 rounded border border-emerald-700/60 transition cursor-pointer">全選</button>
+                    <button type="button" onclick="toggleAllWantedMonsters(false)" class="px-2 py-0.5 text-xs bg-red-950/70 hover:bg-red-900 text-red-200 rounded border border-red-700/60 transition cursor-pointer">清空</button>
+                </div>
+            </div>
+            <p class="text-xs text-gray-400 leading-snug">
+                點選想刷的魔物（綠色＝想打，灰色＝不打）。系統將自動比對「今日地圖有出現」的魔物並依元素弱點分組。
+            </p>
+            <div id="unique-monster-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-1 max-h-[calc(100vh-210px)] overflow-y-auto pr-0.5">
+                <!-- 由 JS 動態生成 36 隻無分地區魔物 Tile (三欄佈局每行 2 格，收起魔物總表時切換為 4 格) -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 管理/新增魔物 Modal -->
+    <div id="monster-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-mh-card border border-mh-border rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-3">
+                <h3 class="text-lg font-bold text-mh-gold">新增自訂魔物至資料庫</h3>
+                <button type="button" onclick="closeMonsterModal()" class="text-gray-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs text-gray-300 mb-1 font-medium">魔物名稱</label>
+                    <input type="text" id="new-m-name" placeholder="例如：雌火龍、融光種蠻顎龍" class="w-full bg-mh-bg border border-gray-600 rounded-lg px-3 py-2 text-sm text-white focus:border-mh-gold focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-300 mb-1 font-medium">魔物種類</label>
+                    <input type="text" id="new-m-species" list="species-datalist" placeholder="例如：飛龍種、獸龍種" class="w-full bg-mh-bg border border-gray-600 rounded-lg px-3 py-2 text-sm text-white focus:border-mh-gold focus:outline-none">
+                    <datalist id="species-datalist"></datalist>
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-300 mb-1 font-medium">PNG 圖示連結 (選填，留空則自動匹配圖庫)</label>
+                    <input type="url" id="new-m-img" placeholder="https://..." class="w-full bg-mh-bg border border-gray-600 rounded-lg px-3 py-2 text-sm text-white focus:border-mh-gold focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-300 mb-1 font-medium">出沒地區 (可多選)</label>
+                    <div id="new-m-regions-checkboxes" class="grid grid-cols-2 gap-1.5 mb-2">
+                        <!-- 由 JS 動態生成現有地區多選框 -->
+                    </div>
+                    <input type="text" id="new-m-custom-region" placeholder="或輸入其他新地區 (多地區可用逗號分隔)" class="w-full bg-mh-bg border border-gray-600 rounded-lg px-3 py-1.5 text-xs text-white focus:border-mh-gold focus:outline-none">
+                </div>
+                <div>
+                    <label class="flex items-center gap-2 cursor-pointer select-none bg-purple-950/30 border border-purple-800/50 p-2.5 rounded-xl">
+                        <input type="checkbox" id="new-m-radiant" class="w-4 h-4 accent-purple-500 rounded">
+                        <div>
+                            <span class="text-xs font-bold text-purple-300">此魔物為「融光種」</span>
+                            <p class="text-[11px] text-gray-400">勾選後，此魔物將無法用來完成「捕獲」任務</p>
+                        </div>
+                    </label>
+                </div>
+            </div>
+            <div class="mt-4 flex justify-end gap-2">
+                <button type="button" onclick="closeMonsterModal()" class="px-3.5 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-xs font-medium text-gray-300 cursor-pointer">取消</button>
+                <button type="button" onclick="addNewMonster()" class="px-3.5 py-2 bg-mh-gold hover:bg-mh-goldHover text-black font-bold rounded-lg text-xs cursor-pointer">儲存魔物</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 一鍵導出及導入資料 Modal (跨版本共通格式) -->
+    <div id="transfer-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-mh-card border border-mh-border rounded-2xl max-w-lg w-full p-5 shadow-2xl">
+            <div class="flex justify-between items-center mb-3">
+                <h3 id="transfer-modal-title" class="text-lg font-bold text-mh-gold">📤 導出 / 導入資料 (跨版本共通)</h3>
+                <button type="button" onclick="closeTransferModal()" class="text-gray-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
+            </div>
+            <p id="transfer-modal-desc" class="text-xs text-gray-300 mb-3 leading-relaxed">
+                包含今日地圖魔物狀態、今日任務清單、想刷魔物勾選及匿名委託進度。採用通用結構，可跨不同版本無縫轉移。
+            </p>
+            <textarea id="transfer-textarea" rows="7" placeholder="在此貼上導出的 JSON 資料代碼..." class="w-full bg-mh-bg border border-gray-600 rounded-xl p-3 text-xs font-mono text-emerald-300 focus:border-mh-gold focus:outline-none"></textarea>
+
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <button type="button" id="transfer-copy-btn" onclick="copyTransferData()" class="px-3 py-1.5 bg-sky-700 hover:bg-sky-600 text-white font-bold rounded-lg text-xs transition cursor-pointer">
+                        📋 一鍵複製代碼
+                    </button>
+                    <button type="button" id="transfer-download-btn" onclick="downloadTransferFile()" class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold rounded-lg text-xs border border-gray-600 transition cursor-pointer">
+                        💾 下載 JSON 檔
+                    </button>
+                    <label id="transfer-upload-label" class="hidden px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold rounded-lg text-xs border border-gray-600 transition cursor-pointer">
+                        📂 選擇 JSON 檔
+                        <input type="file" id="transfer-file-input" accept=".json,application/json" class="hidden" onchange="handleTransferFileUpload(event)">
+                    </label>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeTransferModal()" class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg text-xs cursor-pointer">關閉</button>
+                    <button type="button" id="transfer-confirm-import-btn" onclick="executeImportData()" class="hidden px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs shadow transition cursor-pointer">
+                        ✅ 確認導入覆蓋
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 操作歷史 Modal (保留最近 10 筆改動) -->
+    <div id="history-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-mh-card border border-mh-border rounded-2xl max-w-lg w-full p-5 shadow-2xl">
+            <div class="flex justify-between items-center mb-3 pb-2 border-b border-mh-border">
+                <h3 class="text-lg font-bold text-mh-gold flex items-center gap-1.5">
+                    <span>🕒</span> 操作歷史紀錄 (最近 10 筆)
+                </h3>
+                <button type="button" onclick="closeHistoryModal()" class="text-gray-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
+            </div>
+            <p class="text-xs text-gray-400 mb-3">
+                自動記錄您最近的魔物狀態調整、任務增減與匿名委託操作。點擊「↩️ 還原至此狀態」可回溯該時間點資料。
+            </p>
+            <div id="history-list-container" class="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
+                <!-- 由 JS 動態生成 -->
+            </div>
+            <div class="mt-4 flex justify-end">
+                <button type="button" onclick="closeHistoryModal()" class="px-4 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-lg text-xs font-bold cursor-pointer">關閉</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Google Sheets 跨裝置同步設定 Modal -->
+    <div id="sync-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-mh-card border border-mh-border rounded-2xl max-w-lg w-full p-5 shadow-2xl">
+            <div class="flex justify-between items-center mb-3 pb-2 border-b border-mh-border">
+                <h3 class="text-lg font-bold text-mh-gold flex items-center gap-1.5">
+                    <span>☁️</span> Google Sheets 跨裝置同步
+                </h3>
+                <button type="button" onclick="closeSyncModal()" class="text-gray-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
+            </div>
+            <p class="text-xs text-gray-300 mb-3 leading-relaxed">
+                貼上您的 Google Apps Script 網頁應用程式網址（結尾為 <code class="text-teal-300">/exec</code>），手機、電腦與其他裝置貼上同一組網址後，即可自動即時同步所有任務、地圖魔物與匿名委託紀錄。
+            </p>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs text-gray-300 mb-1 font-bold">Apps Script 網頁應用程式網址</label>
+                    <input type="url" id="sync-url-input" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-mh-bg border border-gray-600 rounded-lg px-3 py-2 text-xs text-teal-200 focus:border-mh-gold focus:outline-none">
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <button type="button" onclick="disconnectGoogleSheetSync()" class="px-3 py-1.5 bg-red-950/70 hover:bg-red-900 text-red-200 border border-red-800/60 rounded-lg text-xs font-bold cursor-pointer">
+                        解除綁定 (改回本機)
+                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="syncFromGoogleSheet(true)" class="px-3 py-1.5 bg-sky-800 hover:bg-sky-700 text-white rounded-lg text-xs font-bold cursor-pointer">
+                            🔄 立即拉取
+                        </button>
+                        <button type="button" onclick="saveGoogleSheetUrl()" class="px-4 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-xs font-bold shadow cursor-pointer">
+                            ✅ 儲存並連線
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 預載 58 筆專屬魔物 PNG 圖庫
+        // ==========================================
+        const DEFAULT_MONSTER_IMAGES = {
+            '大凶豺龍': 'https://img.gamewith.jp/img/933892cb3bd5410e7054225bc26b2e0b.png',
+            '飛雷龍': 'https://img.gamewith.jp/img/efeced448c247c58ceaaa9d9bfa1d8b2.png',
+            '大凶顎龍': 'https://img.gamewith.jp/img/5ec726da0ea4078dd5d468f28828ae58.png',
+            '慘爪龍': 'https://img.gamewith.jp/img/2cf75d1609cf8770e1c857d5f0401d07.png',
+            '搔鳥': 'https://img.gamewith.jp/img/0b9ae35920d0019b8fb6857965bf6474.png',
+            '毒妖鳥': 'https://img.gamewith.jp/img/aedd86f3f3c65d5d98149334db9e3741.png',
+            '眩鳥': 'https://img.gamewith.jp/img/f582c9cd7bc77ef70a8e9188d90915dc.png',
+            '土砂龍': 'https://img.gamewith.jp/img/ee7031e18ae8a4adbc4b6ac626919dfd.png',
+            '蠻顎龍': 'https://img.gamewith.jp/img/fb51757171a4e145e385a85ffcfc41fc.png',
+            '骨鎚龍': 'https://img.gamewith.jp/img/201dfd8be009f621246dcc232d497515.png',
+            '雌火龍': 'https://img.gamewith.jp/img/c181cfb4d399611f2392b32b2479ce0f.png',
+            '櫻火龍': 'https://img.gamewith.jp/img/f52ef283758e7d93345e8f851010b17d.png',
+            '火龍': 'https://img.gamewith.jp/img/99d8b7061586cb045b5bff9105442686.png',
+            '角龍': 'https://img.gamewith.jp/img/fe5dda51045458c91f774ec54ae9e13e.png',
+            '黑角龍': 'https://img.gamewith.jp/img/75a0aac92f7a67f1c7ac76e598ff549b.png',
+            '浮空龍': 'https://img.gamewith.jp/img/c4084a6f1532e4a0b4d372763efb9b39.png',
+            '風漂龍': 'https://img.gamewith.jp/img/6c6f2cbf11c3f8255b96dcb4b7e3ecf0.png',
+            '泥魚龍': 'https://img.gamewith.jp/img/4f48ca5f3fe38ee36f725a408597260a.png',
+            '融光種大凶豺龍': 'https://img.gamewith.jp/img/fadf726797ca9444e24a98205c74092e.png',
+            '融光種搔鳥': 'https://img.gamewith.jp/img/d9c161c9e58b87d89928b9baf958272c.png',
+            '融光種毒妖鳥': 'https://img.gamewith.jp/img/f01a0dbe86454a03be3b9fd3d9b0e03e.png',
+            '融光種泥魚龍': 'https://img.gamewith.jp/img/a48e8c74f856265a5fd05b36fd91889a.png',
+            '融光種土砂龍': 'https://img.gamewith.jp/img/cdab4f0ce9d8b64f50ff06c5a4f179e5.png',
+            '融光種蠻顎龍': 'https://img.gamewith.jp/img/f84e839dabbbc51852f3edbfee657384.png',
+            '融光種雌火龍': 'https://img.gamewith.jp/img/aaf503af19df42ec602745bb1cb93757.png',
+            '融光種角龍': 'https://img.gamewith.jp/img/1ab2f0b1d4f71e3bcea6c9c09ca7e3ac.png',
+            '融光種風漂龍': 'https://img.gamewith.jp/img/ca287a1e378e5921b02385da288e0ded.png',
+            '融光種浮空龍': 'https://img.gamewith.jp/img/18fba630975addd843c9a029212f3995.png',
+            '融光種火龍': 'https://img.gamewith.jp/img/396f8e4799e9c621ee15519dd71d13c1.png',
+            '鋼龍': 'https://img.gamewith.jp/img/bfd88409bd51edcea25856f6a12177dd.png',
+            '滅盡龍': 'https://img.gamewith.jp/img/97e9e04ce617cc96f5bf81ceab4a8190.png',
+            '融光種櫻火龍': 'https://img.gamewith.jp/img/6336a1379d6b39d97045ccb649a782c8.png',
+            '融光種黑角龍': 'https://img.gamewith.jp/img/fc22d40597ba7afd11508dc69b1fcd56.png',
+            '融光種骨鎚龍': 'https://img.gamewith.jp/img/ace9cab7c4b601d3e7a1f8dacd3b8f21.png',
+            '融光種大凶顎龍': 'https://img.gamewith.jp/img/d0aaba960df57f0da51313ac4a5d5ae2.png',
+            '融光種飛雷龍': 'https://img.gamewith.jp/img/97f1689733072f40f21d886ff736aa87.png',
+            '融光種眩鳥': 'https://img.gamewith.jp/img/f05a1cfc709749794772b3f962c08a78.png',
+            '融光種慘爪龍': 'https://img.gamewith.jp/img/27f007cb20f6b6e6e77b0b4bc3f369ef.png',
+            '凶豺龍': 'https://img.gamewith.jp/img/87a97b5e8e0f553064f561771589d254.png',
+            '冠突龍': 'https://img.gamewith.jp/img/1b68700c14f007d7911a5cc76479a523.png',
+            '巨蜂': 'https://img.gamewith.jp/img/077a0dd83007a4b0c0af4a029c8f8313.png',
+            '草食龍': 'https://img.gamewith.jp/img/28ab8d5b29bbb74547313843fcd057b8.png',
+            '咬魚': 'https://img.gamewith.jp/img/8304d4f10239d482c4eefe8dae54a00d.png',
+            '行翼龍': 'https://img.gamewith.jp/img/0adae22289e8af5c9729cc40532a38e6.png',
+            '殼隱族戰士': 'https://img.gamewith.jp/img/3097c16f3101a128828c134b3671719d.png',
+            '融光種凶豺龍': 'https://img.gamewith.jp/img/45887767af17af70c09cd7e4e444dcfa.png',
+            '融光種行翼龍': 'https://img.gamewith.jp/img/bd2106724646d8be93930d1d5e5e16a5.png',
+            '融光種冠突龍': 'https://img.gamewith.jp/img/f8f10251116af90b51c942a5d6719d55.png',
+            '融光種咬魚': 'https://img.gamewith.jp/img/295d6175c952e95c86ffe1dc184c608a.png',
+            '融光種巨蜂': 'https://img.gamewith.jp/img/0b7266ad7350298f556f9e97dbdb21c5.png',
+            '凶顎龍': 'https://img.gamewith.jp/img/c1a6bd93f61fd34624b204621f13d3a1.png',
+            '背甲龍': 'https://img.gamewith.jp/img/03d4e9f3453596bdcd66152cb344e6c8.png',
+            '巨甲蟲': 'https://img.gamewith.jp/img/713628b2183b33c23a00ace74e182dec.png',
+            '精靈鹿': 'https://img.gamewith.jp/img/64bf7107a7e4a1ea5e3ba1f85a851211.png',
+            '響翼龍': 'https://img.gamewith.jp/img/b4714c90735e0d9092d6d1d99441d5de.png',
+            '融光種巨甲蟲': 'https://img.gamewith.jp/img/caa33150cfcdef0a54b19c5e5a05f0ed.png',
+            '融光種凶顎龍': 'https://img.gamewith.jp/img/949f567fd0e7eb332e0c83c27f256783.png',
+            '光稜龍': 'https://img.gamewith.jp/img/32ec5fea3e2f8a3107735420290e708c.png'
+        };
+
+        // 屬性與斷尾圖示對照表 (1:火, 2:水, 3:雷, 4:冰, 5:龍)
+        const ATTR_ICONS = {
+            '1': { name: '火屬性', url: 'https://img.gamewith.jp/article_tools/mhoutlanders/gacha/attr1.png' },
+            '2': { name: '水屬性', url: 'https://img.gamewith.jp/article_tools/mhoutlanders/gacha/attr2.png' },
+            '3': { name: '雷屬性', url: 'https://img.gamewith.jp/article_tools/mhoutlanders/gacha/attr3.png' },
+            '4': { name: '冰屬性', url: 'https://img.gamewith.jp/article_tools/mhoutlanders/gacha/attr4.png' },
+            '5': { name: '龍屬性', url: 'https://img.gamewith.jp/article_tools/mhoutlanders/gacha/attr5.png' }
+        };
+        const TAIL_ICON_URL = 'https://cdn-icons-png.flaticon.com/512/10363/10363577.png';
+
+        // 魔物有效屬性與可斷尾編碼表
+        const MONSTER_WEAKNESS_RAW = {
+            '大凶豺龍': '1.34',
+            '搔鳥': '2.1345',
+            '毒妖鳥': '3.14*',
+            '大凶顎龍': '2.14*',
+            '泥魚龍': '3',
+            '土砂龍': '1.4*',
+            '蠻顎龍': '2.34*',
+            '融光種雌火龍': '3',
+            '融光種大凶豺龍': '1',
+            '融光種毒妖鳥': '3*',
+            '飛雷龍': '2.14',
+            '融光種蠻顎龍': '2*',
+            '融光種搔鳥': '2',
+            '融光種土砂龍': '1*',
+            '融光種泥魚龍': '4',
+            '雌火龍': '5.3*',
+            '火龍': '5.3*',
+            '角龍': '4.25*',
+            '融光種大凶顎龍': '5*',
+            '骨鎚龍': '5.1234*',
+            '融光種飛雷龍': '2',
+            '慘爪龍': '4.3*',
+            '眩鳥': '34.125',
+            '浮空龍': '1.3',
+            '風漂龍': '3.1',
+            '櫻火龍': '5.3*',
+            '光稜龍': '14.5*',
+            '鋼龍': '3.5*',
+            '滅盡龍': '',
+            '融光種浮空龍': '1',
+            '融光種眩鳥': '5',
+            '融光種慘爪龍': '4',
+            '融光種角龍': '4*',
+            '融光種火龍': '3*',
+            '融光種風漂龍': '1',
+            '融光種骨鎚龍': '5*',
+            '融光種櫻火龍': '5',
+            '黑角龍': '4.2*',
+            '融光種黑角龍': ''
+        };
+
+        // 產生魔物有效屬性與可斷尾圖示 HTML
+        function getMonsterWeaknessBadgesHTML(monsterName, compact = false) {
+            const code = MONSTER_WEAKNESS_RAW[monsterName];
+            if (!code || !code.trim()) return '';
+
+            const hasTail = code.includes('*');
+            const cleanCode = code.replace('*', '');
+            const parts = cleanCode.split('.');
+            const superEffectiveStr = parts[0] || '';
+            const effectiveStr = parts[1] || '';
+
+            const superSizeClass = compact ? 'w-4 h-4' : 'w-6 h-6';
+            const effSizeClass = compact ? 'w-3 h-3' : 'w-4 h-4';
+            const tailSizeClass = compact ? 'w-4 h-4' : 'w-6 h-6';
+
+            let badges = [];
+
+            for (const ch of superEffectiveStr) {
+                if (ATTR_ICONS[ch]) {
+                    badges.push(`<img src="${ATTR_ICONS[ch].url}" alt="${ATTR_ICONS[ch].name}非常有效" title="${ATTR_ICONS[ch].name}：非常有效" class="${superSizeClass} object-contain shrink-0 drop-shadow">`);
+                }
+            }
+
+            if (hasTail) {
+                badges.push(`<img src="${TAIL_ICON_URL}" alt="可斷尾" title="可斷尾" class="${tailSizeClass} object-contain shrink-0 ml-0.5 drop-shadow">`);
+            }
+
+            for (const ch of effectiveStr) {
+                if (ATTR_ICONS[ch]) {
+                    badges.push(`<img src="${ATTR_ICONS[ch].url}" alt="${ATTR_ICONS[ch].name}有效" title="${ATTR_ICONS[ch].name}：有效" class="${effSizeClass} object-contain shrink-0 opacity-90">`);
+                }
+            }
+
+            if (badges.length === 0) return '';
+
+            return `<span class="inline-flex items-center gap-1 bg-black/40 border border-white/10 px-1.5 py-0.5 rounded-md shrink-0">${badges.join('')}</span>`;
+        }
+
+        // ==========================================
+        // 2. 預設魔物資料庫 (完整魔物與 4 地區分布)
+        // ==========================================
+        const SPECIES_MAP = {
+            '大凶豺龍': '牙龍種', '飛雷龍': '牙龍種', '大凶顎龍': '牙龍種', '慘爪龍': '牙龍種',
+            '搔鳥': '鳥龍種', '毒妖鳥': '鳥龍種', '眩鳥': '鳥龍種',
+            '土砂龍': '獸龍種', '蠻顎龍': '獸龍種', '骨鎚龍': '獸龍種',
+            '雌火龍': '飛龍種', '櫻火龍': '飛龍種', '火龍': '飛龍種', '角龍': '飛龍種',
+            '黑角龍': '飛龍種', '浮空龍': '飛龍種', '風漂龍': '飛龍種',
+            '泥魚龍': '魚龍種'
+        };
+
+        const REGION_MONSTER_NAMES = {
+            '巨木原野': [
+                '大凶豺龍', '飛雷龍', '大凶顎龍', '搔鳥', '毒妖鳥', '蠻顎龍', '雌火龍', '火龍',
+                '融光種大凶豺龍', '融光種搔鳥', '融光種毒妖鳥', '融光種蠻顎龍', '融光種雌火龍', '融光種火龍', '融光種櫻火龍', '融光種大凶顎龍', '融光種飛雷龍'
+            ],
+            '熱沙平原': [
+                '搔鳥', '毒妖鳥', '土砂龍', '蠻顎龍', '雌火龍', '櫻火龍', '火龍', '角龍', '黑角龍', '泥魚龍',
+                '融光種搔鳥', '融光種毒妖鳥', '融光種泥魚龍', '融光種土砂龍', '融光種蠻顎龍', '融光種雌火龍', '融光種角龍', '融光種火龍', '融光種櫻火龍', '融光種黑角龍'
+            ],
+            '俱朽之淵': [
+                '大凶顎龍', '慘爪龍', '骨鎚龍', '櫻火龍', '角龍',
+                '融光種大凶豺龍', '融光種搔鳥', '融光種毒妖鳥', '融光種蠻顎龍', '融光種雌火龍', '融光種骨鎚龍', '融光種大凶顎龍', '融光種飛雷龍', '融光種慘爪龍'
+            ],
+            '瑰麗群島': [
+                '大凶豺龍', '飛雷龍', '慘爪龍', '毒妖鳥', '眩鳥', '蠻顎龍', '櫻火龍', '浮空龍', '風漂龍',
+                '融光種大凶豺龍', '融光種毒妖鳥', '融光種蠻顎龍', '融光種風漂龍', '融光種浮空龍', '融光種眩鳥', '融光種慘爪龍', '融光種櫻火龍'
+            ]
+        };
+
+        const DEFAULT_MONSTERS = (() => {
+            const list = [];
+            let idx = 1;
+            for (const [region, names] of Object.entries(REGION_MONSTER_NAMES)) {
+                for (const name of names) {
+                    const isRadiant = name.startsWith('融光種');
+                    const baseName = isRadiant ? name.replace(/^融光種/, '') : name;
+                    const species = SPECIES_MAP[baseName] || '未知種';
+                    list.push({
+                        id: `m_${idx++}`,
+                        name,
+                        region,
+                        species,
+                        isRadiant,
+                        available: true,
+                        imgUrl: ''
+                    });
+                }
+            }
+            return list;
+        })();
+
+        // 應用程式狀態與雲端變數
+        const LOCAL_STORAGE_KEY = 'mho_daily_assistant_data_v1';
+        const SYNC_URL_KEY = 'mho_gsheet_sync_url';
+        let gSheetSyncUrl = localStorage.getItem(SYNC_URL_KEY) || '';
+        let saveDebounceTimer = null;
+
+        let monsters = JSON.parse(JSON.stringify(DEFAULT_MONSTERS));
+        let quests = [];
+        let commissionStates = new Array(40).fill(0);
+        let customImageMap = {};
+        let currentRegionFilter = 'ALL';
+        let isRosterMinimized = false;
+        let isQuestListMinimized = false;
+        let showEffectiveInElemental = false;
+        let isDeleteMode = false;
+        let selectedCandidateByStep = {};
+        let isFarmingMode = false;
+        let wantedMonsterNames = [];
+        let multipleMonsterIds = new Set();
+        let actionHistory = [];
+        let isCloudSynced = false;
+
+        // 允許在「已同步」或「本機模式」下輸入
+        function ensureSyncedBeforeInput() {
+            if (!isCloudSynced) {
+                showToast('資料正在同步中，請稍候再操作', 'info');
+                return false;
+            }
+            return true;
+        }
+
+        // 取得魔物 PNG 圖片連結
+        function getMonsterImageUrl(monster) {
+            if (monster.imgUrl && monster.imgUrl.trim()) return monster.imgUrl.trim();
+            if (customImageMap[monster.name]) return customImageMap[monster.name];
+            if (DEFAULT_MONSTER_IMAGES[monster.name]) return DEFAULT_MONSTER_IMAGES[monster.name];
+            const baseName = monster.name.replace(/^融光種/, '');
+            if (customImageMap[baseName]) return customImageMap[baseName];
+            if (DEFAULT_MONSTER_IMAGES[baseName]) return DEFAULT_MONSTER_IMAGES[baseName];
+            return `https://placehold.co/64x64/${monster.isRadiant ? '581c87' : '1f2937'}/ffffff?text=${encodeURIComponent(baseName.slice(0, 2))}`;
+        }
+
+        // ==========================================
+        // 3. 雲端同步、本機備援與介面狀態控制
+        // ==========================================
+        function setSyncStatus(status) {
+            const dot = document.getElementById('sync-dot');
+            const text = document.getElementById('sync-text');
+            const workspace = document.getElementById('main-workspace');
+            const lockBanner = document.getElementById('sync-lock-banner');
+            const lockBannerText = document.getElementById('sync-lock-banner-text');
+
+            // 已同步或本機模式皆允許操作
+            isCloudSynced = (status === 'saved' || status === 'local');
+
+            if (dot && text) {
+                dot.className = 'w-2 h-2 rounded-full';
+                if (status === 'saved') {
+                    dot.classList.add('bg-emerald-400');
+                    text.textContent = '已同步';
+                } else if (status === 'local') {
+                    dot.classList.add('bg-sky-400');
+                    text.textContent = '本機模式';
+                } else if (status === 'saving') {
+                    dot.classList.add('bg-amber-400', 'animate-pulse');
+                    text.textContent = '同步中...';
+                } else {
+                    dot.classList.add('bg-red-500');
+                    text.textContent = '未連線';
+                }
+            }
+
+            if (workspace) {
+                if (isCloudSynced) {
+                    workspace.classList.remove('opacity-50', 'pointer-events-none', 'select-none');
+                    workspace.removeAttribute('aria-disabled');
+                    if (lockBanner) lockBanner.classList.add('hidden');
+                } else {
+                    workspace.classList.add('opacity-50', 'pointer-events-none', 'select-none');
+                    workspace.setAttribute('aria-disabled', 'true');
+                    if (lockBanner) {
+                        lockBanner.classList.remove('hidden');
+                        if (lockBannerText) {
+                            lockBannerText.textContent = '資料正在同步中，已暫時鎖定輸入...';
+                        }
+                    }
+                }
+            }
+        }
+
+        function loadFromLocalStorage() {
+            try {
+                const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (!raw) return false;
+                const data = JSON.parse(raw);
+                applyStateData(data);
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function saveToLocalStorage() {
+            try {
+                const payload = {
+                    monsters,
+                    quests,
+                    commissionStates,
+                    wantedMonsterNames,
+                    customImageMap,
+                    isRosterMinimized,
+                    isQuestListMinimized,
+                    showEffectiveInElemental,
+                    isFarmingMode,
+                    actionHistory,
+                    updatedAt: Date.now()
+                };
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
+            } catch (e) {
+                console.warn('本機儲存失敗:', e);
+            }
+        }
+
+        function applyStateData(data) {
+            if (!data || typeof data !== 'object') return;
+            if (Array.isArray(data.monsters)) monsters = data.monsters;
+            if (Array.isArray(data.quests)) quests = data.quests;
+            if (Array.isArray(data.commissionStates) && data.commissionStates.length === 40) {
+                commissionStates = data.commissionStates;
+            }
+            if (Array.isArray(data.wantedMonsterNames)) {
+                wantedMonsterNames = data.wantedMonsterNames;
+            }
+            if (data.customImageMap && typeof data.customImageMap === 'object') {
+                customImageMap = data.customImageMap;
+            }
+            if (typeof data.isRosterMinimized === 'boolean') {
+                isRosterMinimized = data.isRosterMinimized;
+            }
+            if (typeof data.isQuestListMinimized === 'boolean') {
+                isQuestListMinimized = data.isQuestListMinimized;
+            }
+            if (typeof data.showEffectiveInElemental === 'boolean') {
+                showEffectiveInElemental = data.showEffectiveInElemental;
+            }
+            if (typeof data.isFarmingMode === 'boolean') {
+                isFarmingMode = data.isFarmingMode;
+            }
+            if (Array.isArray(data.actionHistory)) {
+                actionHistory = data.actionHistory.slice(0, 10);
+            }
+        }
+
+        function toggleRosterMinimize() {
+            isRosterMinimized = !isRosterMinimized;
+            applyRosterMinimizeUI();
+            saveState();
+        }
+
+        function toggleQuestListMinimize() {
+            isQuestListMinimized = !isQuestListMinimized;
+            applyQuestListMinimizeUI();
+            saveState();
+        }
+
+        function applyQuestListMinimizeUI() {
+            const body = document.getElementById('quest-collapsible-body');
+            const btn = document.getElementById('quest-minimize-btn');
+            const solutionContainer = document.getElementById('solution-container');
+            if (!body || !btn) return;
+
+            if (isQuestListMinimized) {
+                body.classList.add('hidden');
+                btn.textContent = '▼ 展開';
+                if (solutionContainer) {
+                    solutionContainer.classList.remove('max-h-[calc(100vh-370px)]');
+                    solutionContainer.classList.add('max-h-[calc(100vh-240px)]');
+                }
+            } else {
+                body.classList.remove('hidden');
+                btn.textContent = '▲ 收合';
+                if (solutionContainer) {
+                    solutionContainer.classList.remove('max-h-[calc(100vh-240px)]');
+                    solutionContainer.classList.add('max-h-[calc(100vh-370px)]');
+                }
+            }
+        }
+
+        function toggleShowEffectiveMonsters() {
+            showEffectiveInElemental = !showEffectiveInElemental;
+            applyShowEffectiveToggleUI();
+            saveState();
+            if (isFarmingMode) renderElementalFarmingPlan();
+        }
+
+        function applyShowEffectiveToggleUI() {
+            const btn = document.getElementById('show-effective-toggle-btn');
+            const indicator = document.getElementById('show-effective-indicator');
+            if (!btn || !indicator) return;
+
+            if (showEffectiveInElemental) {
+                btn.className = 'px-2.5 py-0.5 text-xs font-black rounded-full border transition flex items-center gap-1.5 bg-amber-950/90 hover:bg-amber-900 text-amber-200 border-amber-500 shadow cursor-pointer';
+                indicator.className = 'w-2 h-2 rounded-full bg-amber-400';
+            } else {
+                btn.className = 'px-2.5 py-0.5 text-xs font-bold rounded-full border transition flex items-center gap-1.5 bg-mh-bg hover:bg-gray-800 text-gray-300 border-gray-600 cursor-pointer';
+                indicator.className = 'w-2 h-2 rounded-full bg-gray-500';
+            }
+        }
+
+        function applyRosterMinimizeUI() {
+            const rosterSection = document.getElementById('roster-section');
+            const headerExpandBtn = document.getElementById('header-expand-roster-btn');
+            const questCenterSection = document.getElementById('quest-center-section');
+            const commRightSection = document.getElementById('commission-right-section');
+            const farmingTargetSection = document.getElementById('farming-target-section');
+            const uniqueMonsterGrid = document.getElementById('unique-monster-grid');
+
+            if (isRosterMinimized) {
+                rosterSection.classList.add('hidden');
+                headerExpandBtn.classList.remove('hidden');
+                questCenterSection.classList.remove('lg:col-span-4');
+                questCenterSection.classList.add('lg:col-span-7');
+                commRightSection.classList.remove('lg:col-span-3');
+                commRightSection.classList.add('lg:col-span-5');
+                if (farmingTargetSection) {
+                    farmingTargetSection.classList.remove('lg:col-span-3');
+                    farmingTargetSection.classList.add('lg:col-span-5');
+                }
+                if (uniqueMonsterGrid) {
+                    uniqueMonsterGrid.classList.remove('lg:grid-cols-2');
+                    uniqueMonsterGrid.classList.add('lg:grid-cols-4');
+                }
+            } else {
+                rosterSection.classList.remove('hidden');
+                headerExpandBtn.classList.add('hidden');
+                questCenterSection.classList.remove('lg:col-span-7');
+                questCenterSection.classList.add('lg:col-span-4');
+                commRightSection.classList.remove('lg:col-span-5');
+                commRightSection.classList.add('lg:col-span-3');
+                if (farmingTargetSection) {
+                    farmingTargetSection.classList.remove('lg:col-span-5');
+                    farmingTargetSection.classList.add('lg:col-span-3');
+                }
+                if (uniqueMonsterGrid) {
+                    uniqueMonsterGrid.classList.remove('lg:grid-cols-4');
+                    uniqueMonsterGrid.classList.add('lg:grid-cols-2');
+                }
+            }
+        }
+
+        function toggleFarmingMode() {
+            isFarmingMode = !isFarmingMode;
+            applyFarmingModeUI();
+            saveState();
+        }
+
+        function applyFarmingModeUI() {
+            const btn = document.getElementById('farming-mode-toggle-btn');
+            const indicator = document.getElementById('farming-mode-indicator');
+            const label = document.getElementById('farming-mode-label');
+            const commSection = document.getElementById('commission-right-section');
+            const farmingSection = document.getElementById('farming-target-section');
+            const solutionTitle = document.getElementById('solution-section-title');
+            const showEffectiveBtn = document.getElementById('show-effective-toggle-btn');
+
+            if (isFarmingMode) {
+                btn.className = 'px-2.5 py-0.5 text-xs font-black rounded-full border transition flex items-center gap-1.5 bg-emerald-950/90 hover:bg-emerald-900 text-emerald-200 border-emerald-500 shadow cursor-pointer';
+                indicator.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                label.textContent = '刷怪中';
+                commSection.classList.add('hidden');
+                farmingSection.classList.remove('hidden');
+                solutionTitle.innerHTML = '<span>⚔️</span> 分類狩獵';
+                if (showEffectiveBtn) {
+                    showEffectiveBtn.classList.remove('hidden');
+                    applyShowEffectiveToggleUI();
+                }
+                renderUniqueMonsterSelector();
+                renderElementalFarmingPlan();
+            } else {
+                btn.className = 'px-2.5 py-0.5 text-xs font-bold rounded-full border transition flex items-center gap-1.5 bg-mh-bg hover:bg-gray-800 text-gray-300 border-gray-600 cursor-pointer';
+                indicator.className = 'w-2 h-2 rounded-full bg-gray-500';
+                label.textContent = '去刷怪';
+                farmingSection.classList.add('hidden');
+                commSection.classList.remove('hidden');
+                solutionTitle.innerHTML = '<span>✨</span> 狩獵方案';
+                if (showEffectiveBtn) {
+                    showEffectiveBtn.classList.add('hidden');
+                }
+                calculateOptimalSolution();
+            }
+        }
+
+        function getUniqueMonsterList() {
+            const seen = new Set();
+            const uniqueList = [];
+            monsters.forEach(m => {
+                if (!seen.has(m.name)) {
+                    seen.add(m.name);
+                    uniqueList.push(m);
+                }
+            });
+            return uniqueList;
+        }
+
+        function formatShortMonsterName(name) {
+            if (!name) return '';
+            return name.startsWith('融光種') ? `${name.replace(/^融光種/, '')}(融)` : name;
+        }
+
+        function renderUniqueMonsterSelector() {
+            const grid = document.getElementById('unique-monster-grid');
+            const countEl = document.getElementById('wanted-monster-count');
+            const totalEl = document.getElementById('unique-monster-total');
+            if (!grid) return;
+
+            const uniqueList = getUniqueMonsterList();
+            const wantedSet = new Set(wantedMonsterNames);
+            const availableNamesSet = new Set(monsters.filter(m => m.available).map(m => m.name));
+
+            if (totalEl) totalEl.textContent = uniqueList.length;
+            if (countEl) countEl.textContent = uniqueList.filter(m => wantedSet.has(m.name)).length;
+
+            const monsterByName = new Map(uniqueList.map(m => [m.name, m]));
+            const baseOrder = [];
+            const seenBase = new Set();
+
+            uniqueList.forEach(m => {
+                const base = m.name.replace(/^融光種/, '');
+                if (!seenBase.has(base)) {
+                    seenBase.add(base);
+                    baseOrder.push(base);
+                }
+            });
+
+            const renderTile = (m) => {
+                if (!m) {
+                    return `<div class="rounded border border-dashed border-gray-800/60 bg-mh-bg/20 px-1 py-0.5 opacity-40 select-none"></div>`;
+                }
+                const isWanted = wantedSet.has(m.name);
+                const isTodayAvail = availableNamesSet.has(m.name);
+                const imgUrl = getMonsterImageUrl(m);
+                const baseName = m.name.replace(/^融光種/, '');
+                const shortName = formatShortMonsterName(m.name);
+                const fallbackUrl = `https://placehold.co/64x64/${m.isRadiant ? '581c87' : '1f2937'}/ffffff?text=${encodeURIComponent(baseName.slice(0, 2))}`;
+
+                const tileStyle = isWanted
+                    ? 'bg-emerald-900/85 border-emerald-400 text-white shadow'
+                    : 'bg-mh-bg/80 border-gray-700/80 hover:border-gray-500 text-gray-400 opacity-75 hover:opacity-100';
+
+                const statusDot = isTodayAvail
+                    ? '<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0" title="今日地圖有出沒"></span>'
+                    : '<span class="w-2 h-2 rounded-full bg-red-500/80 shrink-0" title="今日地圖未出沒"></span>';
+
+                return `
+                    <div
+                        onclick="toggleWantedMonster('${m.name}')"
+                        title="${m.name}（${isTodayAvail ? '今日地圖有出現' : '今日地圖未出現'}）"
+                        class="cursor-pointer select-none rounded border px-1.5 py-0.5 transition flex items-center gap-1 min-w-0 ${tileStyle}"
+                    >
+                        <img
+                            src="${imgUrl}"
+                            alt="${m.name}"
+                            loading="lazy"
+                            onerror="this.onerror=null;this.src='${fallbackUrl}';"
+                            class="w-4 h-4 rounded object-contain shrink-0 bg-black/30"
+                        >
+                        <span class="text-xs font-bold truncate leading-tight flex-1">${shortName}</span>
+                        ${statusDot}
+                    </div>
+                `;
+            };
+
+            const rowsHTML = baseOrder.map(base => {
+                const normalMon = monsterByName.get(base) || null;
+                const radiantMon = monsterByName.get(`融光種${base}`) || null;
+                return renderTile(normalMon) + renderTile(radiantMon);
+            }).join('');
+
+            grid.innerHTML = rowsHTML;
+        }
+
+        function toggleWantedMonster(name) {
+            if (!ensureSyncedBeforeInput()) return;
+            const idx = wantedMonsterNames.indexOf(name);
+            let added = false;
+            if (idx >= 0) {
+                wantedMonsterNames.splice(idx, 1);
+            } else {
+                wantedMonsterNames.push(name);
+                added = true;
+            }
+            recordHistory(`${added ? '勾選' : '取消'}想刷魔物：${name}`);
+            saveState();
+            renderUniqueMonsterSelector();
+            if (isFarmingMode) renderElementalFarmingPlan();
+        }
+
+        function toggleAllWantedMonsters(selectAll) {
+            if (!ensureSyncedBeforeInput()) return;
+            if (selectAll) {
+                wantedMonsterNames = getUniqueMonsterList().map(m => m.name);
+            } else {
+                wantedMonsterNames = [];
+            }
+            recordHistory(selectAll ? '全選想刷目標魔物' : '清空想刷目標魔物');
+            saveState();
+            renderUniqueMonsterSelector();
+            if (isFarmingMode) renderElementalFarmingPlan();
+        }
+
+        function handleFarmingMonsterHuntedClick(btn, monsterId) {
+            if (btn.dataset.confirm !== 'true') {
+                btn.dataset.confirm = 'true';
+                btn.className = 'px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-black text-xs font-black shrink-0 ring-2 ring-amber-300 shadow transition cursor-pointer';
+                btn.innerHTML = '⚠️ 確認？';
+
+                btn._resetTimer = setTimeout(() => {
+                    if (btn && btn.isConnected) {
+                        btn.dataset.confirm = 'false';
+                        btn.className = 'px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0 transition cursor-pointer';
+                        btn.innerHTML = '✔️ 已打';
+                    }
+                }, 3500);
+                return;
+            }
+
+            if (btn._resetTimer) clearTimeout(btn._resetTimer);
+            markFarmingMonsterHunted(monsterId);
+        }
+
+        function getMatchingQuestIndicesForMonster(monster) {
+            const matchedIndices = [];
+            quests.forEach((q, qIdx) => {
+                if (q.type === 'region_radiant') {
+                    if (q.region === monster.region && monster.isRadiant) {
+                        matchedIndices.push(qIdx);
+                    }
+                    return;
+                }
+                const matchesSpecies = q.species === '融光種'
+                    ? monster.isRadiant
+                    : q.species === monster.species;
+                if (!matchesSpecies) return;
+
+                if (q.type === 'region_hunt') {
+                    if (q.region === monster.region) matchedIndices.push(qIdx);
+                } else if (q.type === 'region_capture') {
+                    if (q.region === monster.region && !monster.isRadiant) matchedIndices.push(qIdx);
+                } else if (q.type === 'weapon_melee' || q.type === 'weapon_ranged') {
+                    matchedIndices.push(qIdx);
+                }
+            });
+            return matchedIndices;
+        }
+
+        function markFarmingMonsterHunted(monsterId) {
+            if (!ensureSyncedBeforeInput()) return;
+            const target = monsters.find(m => m.id === monsterId);
+            if (!target) return;
+
+            const matchedIndices = getMatchingQuestIndicesForMonster(target);
+            const matchedIds = matchedIndices.map(idx => quests[idx]?.id).filter(Boolean);
+            const matchedNums = matchedIndices.map(idx => `#${idx + 1}`);
+
+            target.available = false;
+
+            let removedQuestCount = 0;
+            if (matchedIds.length > 0) {
+                const beforeLen = quests.length;
+                quests = quests.filter(q => !matchedIds.includes(q.id));
+                removedQuestCount = beforeLen - quests.length;
+            }
+
+            selectedCandidateByStep = {};
+            const questNote = removedQuestCount > 0 ? `並完成今日任務 ${matchedNums.join(', ')}` : '';
+            recordHistory(`刷怪擊殺並剔除：${target.name}（${target.region}）${questNote}`);
+            saveState();
+            renderRoster();
+            renderQuests();
+            renderUniqueMonsterSelector();
+            renderElementalFarmingPlan();
+
+            const toastMsg = removedQuestCount > 0
+                ? `已擊殺「${target.name}」剔除出地圖，並同步完成今日任務 ${matchedNums.join(', ')}！`
+                : `已擊殺「${target.name}（${target.region}）」並從今日地圖剔除`;
+            showToast(toastMsg, 'success');
+        }
+
+        function renderElementalFarmingPlan() {
+            const container = document.getElementById('solution-container');
+            const badge = document.getElementById('solution-badge');
+            if (!container || !badge) return;
+
+            const wantedSet = new Set(wantedMonsterNames);
+            const matchingInstances = monsters.filter(m => m.available && wantedSet.has(m.name));
+
+            badge.classList.remove('hidden');
+            badge.textContent = `可刷目標 ${matchingInstances.length} 隻`;
+
+            if (wantedSet.size === 0) {
+                container.innerHTML = `<div class="text-center py-6 text-gray-400 text-sm">請在右側「目標狩獵魔物總表」點選您想打的魔物。</div>`;
+                return;
+            }
+
+            if (matchingInstances.length === 0) {
+                container.innerHTML = `<div class="text-center py-6 text-amber-300 text-sm">您勾選的目標魔物今日地圖上皆未出現（或已全部擊殺完畢）。</div>`;
+                return;
+            }
+
+            const elements = [
+                { id: '1', name: '火屬性', textClass: 'text-orange-300', borderClass: 'border-orange-700/70', bgClass: 'bg-orange-950/30' },
+                { id: '2', name: '水屬性', textClass: 'text-sky-300', borderClass: 'border-sky-700/70', bgClass: 'bg-sky-950/30' },
+                { id: '3', name: '雷屬性', textClass: 'text-yellow-300', borderClass: 'border-yellow-700/70', bgClass: 'bg-yellow-950/30' },
+                { id: '4', name: '冰屬性', textClass: 'text-cyan-300', borderClass: 'border-cyan-700/70', bgClass: 'bg-cyan-950/30' },
+                { id: '5', name: '龍屬性', textClass: 'text-purple-300', borderClass: 'border-purple-700/70', bgClass: 'bg-purple-950/30' }
+            ];
+
+            let html = '';
+
+            elements.forEach(el => {
+                const superList = [];
+                const normalList = [];
+
+                matchingInstances.forEach(m => {
+                    const code = MONSTER_WEAKNESS_RAW[m.name] || '';
+                    const cleanCode = code.replace('*', '');
+                    const parts = cleanCode.split('.');
+                    const superDigits = parts[0] || '';
+                    const effDigits = parts[1] || '';
+
+                    if (superDigits.includes(el.id)) {
+                        superList.push(m);
+                    } else if (showEffectiveInElemental && effDigits.includes(el.id)) {
+                        normalList.push(m);
+                    }
+                });
+
+                const totalInElement = superList.length + normalList.length;
+                if (totalInElement === 0) return;
+
+                const attrIcon = ATTR_ICONS[el.id].url;
+
+                const renderCard = (m, isSuper) => {
+                    const imgUrl = getMonsterImageUrl(m);
+                    const weaknessHTML = getMonsterWeaknessBadgesHTML(m.name, true);
+                    const matchedQIndices = getMatchingQuestIndicesForMonster(m);
+                    const questBadgeHTML = matchedQIndices.length > 0
+                        ? `<span class="px-1.5 py-0.5 rounded bg-sky-950/90 text-sky-200 border border-sky-500/70 text-[11px] font-black shrink-0" title="擊殺時將同步完成對應的今日任務">📜 順解 ${matchedQIndices.map(i => `#${i + 1}`).join(', ')}</span>`
+                        : '';
+
+                    return `
+                        <div class="bg-mh-card border ${isSuper ? 'border-amber-500/60' : 'border-mh-border'} rounded-lg px-2.5 py-0.5 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                                <img src="${imgUrl}" alt="${m.name}" class="w-6 h-6 rounded object-contain shrink-0">
+                                <span class="text-sm font-black text-white">${m.name}</span>
+                                <span class="text-xs text-gray-300 bg-mh-bg px-1.5 py-0.5 rounded border border-mh-border">📍 ${m.region}</span>
+                                ${weaknessHTML}
+                                ${questBadgeHTML}
+                            </div>
+                            <button type="button" data-confirm="false" onclick="handleFarmingMonsterHuntedClick(this, '${m.id}')" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0 transition cursor-pointer" title="${matchedQIndices.length > 0 ? `點擊兩次確認擊殺，並同步完成今日任務 ${matchedQIndices.map(i => `#${i + 1}`).join(', ')}` : '點擊兩次確認擊殺並從今日地圖剔除'}">
+                                ✔️ 已打
+                            </button>
+                        </div>
+                    `;
+                };
+
+                const countLabel = showEffectiveInElemental
+                    ? `共 ${totalInElement} 隻 (非常有效 ${superList.length} / 有效 ${normalList.length})`
+                    : `非常有效 ${superList.length} 隻`;
+
+                html += `
+                    <div class="${el.bgClass} border ${el.borderClass} rounded-xl p-3 shadow">
+                        <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-white/10">
+                            <div class="flex items-center gap-2">
+                                <img src="${attrIcon}" alt="${el.name}" class="w-6 h-6 object-contain">
+                                <span class="text-base font-black ${el.textClass}">${el.name}武器集中狩獵</span>
+                            </div>
+                            <span class="text-xs font-bold text-gray-200 bg-black/40 px-2 py-0.5 rounded-full">
+                                ${countLabel}
+                            </span>
+                        </div>
+                        <div class="space-y-1.5">
+                            ${superList.map(m => renderCard(m, true)).join('')}
+                            ${normalList.map(m => renderCard(m, false)).join('')}
+                        </div>
+                    </div>
+                `;
+            });
+
+            if (!html) {
+                const emptyHint = showEffectiveInElemental
+                    ? '您勾選的目標魔物目前無對應的元素弱點屬性資料。'
+                    : '您勾選的目標魔物在「非常有效」弱點中無符合出沒（可開啟上方「顯示有效魔物」檢視一般有效弱點）。';
+                container.innerHTML = `<div class="text-center py-6 text-amber-300 text-sm">${emptyHint}</div>`;
+                return;
+            }
+
+            const uncategorized = matchingInstances.filter(m => !(MONSTER_WEAKNESS_RAW[m.name] || '').replace('*', '').trim());
+            if (uncategorized.length > 0) {
+                html += `
+                    <div class="bg-mh-bg border border-gray-700 rounded-xl p-3">
+                        <div class="text-sm font-bold text-gray-300 mb-2">❔ 暫無弱點屬性資料 (${uncategorized.length} 隻)</div>
+                        <div class="space-y-1.5">
+                            ${uncategorized.map(m => {
+                                const matchedQIndices = getMatchingQuestIndicesForMonster(m);
+                                const questBadgeHTML = matchedQIndices.length > 0
+                                    ? `<span class="px-1.5 py-0.5 rounded bg-sky-950/90 text-sky-200 border border-sky-500/70 text-[11px] font-black shrink-0" title="擊殺時將同步完成對應的今日任務">📜 順解 ${matchedQIndices.map(i => `#${i + 1}`).join(', ')}</span>`
+                                    : '';
+                                return `
+                                <div class="bg-mh-card border border-mh-border rounded-lg px-2.5 py-2 flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                                        <img src="${getMonsterImageUrl(m)}" alt="${m.name}" class="w-6 h-6 rounded object-contain shrink-0">
+                                        <span class="text-sm font-black text-white">${m.name}</span>
+                                        <span class="text-xs text-gray-300 bg-mh-bg px-1.5 py-0.5 rounded border border-mh-border">📍 ${m.region}</span>
+                                        ${questBadgeHTML}
+                                    </div>
+                                    <button type="button" data-confirm="false" onclick="handleFarmingMonsterHuntedClick(this, '${m.id}')" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0 transition cursor-pointer" title="${matchedQIndices.length > 0 ? `點擊兩次確認擊殺，並同步完成今日任務 ${matchedQIndices.map(i => `#${i + 1}`).join(', ')}` : '點擊兩次確認擊殺並從今日地圖剔除'}">
+                                        ✔️ 已打
+                                    </button>
+                                </div>
+                            `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function toggleDeleteMode() {
+            isDeleteMode = !isDeleteMode;
+            const btn = document.getElementById('delete-mode-btn');
+            const banner = document.getElementById('delete-mode-banner');
+            if (btn) {
+                btn.className = isDeleteMode
+                    ? 'px-2 py-0.5 text-xs bg-red-600 hover:bg-red-500 text-white font-bold rounded border border-red-400 transition cursor-pointer'
+                    : 'px-2 py-0.5 text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 rounded border border-gray-600 transition cursor-pointer';
+            }
+            if (banner) {
+                if (isDeleteMode) banner.classList.remove('hidden');
+                else banner.classList.add('hidden');
+            }
+            renderRoster();
+        }
+
+        async function init() {
+            // 1. 先從本機讀取快取資料並渲染畫面
+            loadFromLocalStorage();
+            updateDropdownOptions();
+            applyRosterMinimizeUI();
+            applyQuestListMinimizeUI();
+            renderRoster();
+            renderQuests();
+            applyFarmingModeUI();
+            initCommissionGrid();
+
+            // 2. 若已設定 Google Sheets 網址，立即從雲端拉取最新資料
+            if (gSheetSyncUrl) {
+                await syncFromGoogleSheet(false);
+            } else {
+                setSyncStatus('local');
+            }
+        }
+
+        function openSyncModal() {
+            const input = document.getElementById('sync-url-input');
+            if (input) input.value = gSheetSyncUrl;
+            document.getElementById('sync-modal').classList.remove('hidden');
+        }
+
+        function closeSyncModal() {
+            document.getElementById('sync-modal').classList.add('hidden');
+        }
+
+        async function saveGoogleSheetUrl() {
+            const url = (document.getElementById('sync-url-input').value || '').trim();
+            if (!url || !url.startsWith('https://script.google.com/')) {
+                showToast('請輸入正確的 Google Apps Script 網址（https://script.google.com/.../exec）', 'error');
+                return;
+            }
+            gSheetSyncUrl = url;
+            localStorage.setItem(SYNC_URL_KEY, url);
+            closeSyncModal();
+            await syncFromGoogleSheet(true);
+        }
+
+        function disconnectGoogleSheetSync() {
+            gSheetSyncUrl = '';
+            localStorage.removeItem(SYNC_URL_KEY);
+            setSyncStatus('local');
+            closeSyncModal();
+            showToast('已解除雲端綁定，目前切換回本機模式', 'info');
+        }
+
+        async function syncFromGoogleSheet(showNotice = false) {
+            if (!gSheetSyncUrl) {
+                setSyncStatus('local');
+                return;
+            }
+            try {
+                setSyncStatus('saving');
+                const res = await fetch(`${gSheetSyncUrl}?t=${Date.now()}`, {
+                    method: 'GET',
+                    redirect: 'follow'
+                });
+                const text = await res.text();
+                let data = null;
+                try {
+                    data = JSON.parse(text);
+                } catch (e) {
+                    // 試算表初次建立尚無資料時，主動將目前畫面資料寫入雲端
+                    if (showNotice) showToast('雲端尚無資料，正在上傳目前進度...', 'info');
+                    await pushToGoogleSheetNow();
+                    return;
+                }
+                if (data && typeof data === 'object' && Object.keys(data).length > 0) {
+                    applyStateData(data);
+                    saveToLocalStorage();
+                    updateDropdownOptions();
+                    applyRosterMinimizeUI();
+                    applyQuestListMinimizeUI();
+                    renderRoster();
+                    renderQuests();
+                    applyFarmingModeUI();
+                    refreshCommissionUI();
+                    setSyncStatus('saved');
+                    if (showNotice) showToast('已從 Google Sheets 同步最新資料！', 'success');
+                } else {
+                    await pushToGoogleSheetNow();
+                }
+            } catch (err) {
+                console.warn('Google Sheets 讀取失敗:', err);
+                setSyncStatus('local');
+                if (showNotice) showToast('連線失敗，請檢查網址與部署權限（是否設為「所有人」）', 'error');
+            }
+        }
+
+        async function pushToGoogleSheetNow() {
+            if (!gSheetSyncUrl) {
+                setSyncStatus('local');
+                return;
+            }
+            try {
+                setSyncStatus('saving');
+                const payload = {
+                    monsters,
+                    quests,
+                    commissionStates,
+                    wantedMonsterNames,
+                    customImageMap,
+                    isRosterMinimized,
+                    isQuestListMinimized,
+                    showEffectiveInElemental,
+                    isFarmingMode,
+                    actionHistory,
+                    updatedAt: Date.now()
+                };
+                // 使用 text/plain 避免瀏覽器觸發 CORS 預檢 (preflight) 失敗
+                await fetch(gSheetSyncUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload),
+                    redirect: 'follow'
+                });
+                setSyncStatus('saved');
+            } catch (e) {
+                console.warn('儲存至 Google Sheets 失敗，已保存至本機:', e);
+                setSyncStatus('local');
+            }
+        }
+
+        async function saveState() {
+            // 1. 先寫入本機 localStorage 確保資料絕不遺失
+            saveToLocalStorage();
+
+            // 2. 若未設定 Google Sheets 網址則維持本機模式
+            if (!gSheetSyncUrl) {
+                setSyncStatus('local');
+                return;
+            }
+
+            // 3. 防抖延遲 600ms 後上傳至 Google Sheets，避免連續點擊塞車
+            if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
+            setSyncStatus('saving');
+            saveDebounceTimer = setTimeout(() => {
+                pushToGoogleSheetNow();
+            }, 600);
+        }
+
+        // ==========================================
+        // 操作歷史紀錄 (保留最近 10 筆改動及時間)
+        // ==========================================
+        function formatHistoryTime(ts) {
+            const d = new Date(ts);
+            const pad = n => String(n).padStart(2, '0');
+            return `${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        }
+
+        function recordHistory(description) {
+            const entry = {
+                id: 'h_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                time: Date.now(),
+                description,
+                snapshot: {
+                    monsters: JSON.parse(JSON.stringify(monsters)),
+                    quests: JSON.parse(JSON.stringify(quests)),
+                    commissionStates: [...commissionStates],
+                    wantedMonsterNames: [...wantedMonsterNames]
+                }
+            };
+            actionHistory.unshift(entry);
+            if (actionHistory.length > 10) {
+                actionHistory = actionHistory.slice(0, 10);
+            }
+        }
+
+        function openHistoryModal() {
+            renderHistoryList();
+            document.getElementById('history-modal').classList.remove('hidden');
+        }
+
+        function closeHistoryModal() {
+            document.getElementById('history-modal').classList.add('hidden');
+        }
+
+        function renderHistoryList() {
+            const container = document.getElementById('history-list-container');
+            if (!container) return;
+
+            if (!actionHistory || actionHistory.length === 0) {
+                container.innerHTML = `<div class="text-center py-8 text-gray-500 text-xs">目前尚無操作歷史紀錄</div>`;
+                return;
+            }
+
+            container.innerHTML = actionHistory.map((item, idx) => `
+                <div class="bg-mh-bg border border-mh-border rounded-xl p-2.5 flex items-center justify-between gap-2">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5 text-[11px] text-amber-400 font-mono">
+                            <span class="px-1.5 py-0.2 rounded bg-gray-800 text-gray-300 font-bold">#${idx + 1}</span>
+                            <span>${formatHistoryTime(item.time)}</span>
+                        </div>
+                        <div class="text-xs sm:text-sm font-bold text-gray-100 mt-1 truncate" title="${item.description}">
+                            ${item.description}
+                        </div>
+                    </div>
+                    <button type="button" onclick="restoreHistorySnapshot('${item.id}')" class="px-2.5 py-1.5 bg-sky-900/80 hover:bg-sky-800 text-sky-200 border border-sky-700/70 rounded-lg text-xs font-bold shrink-0 transition cursor-pointer">
+                        ↩️ 還原
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function restoreHistorySnapshot(historyId) {
+            if (!ensureSyncedBeforeInput()) return;
+            const target = actionHistory.find(h => h.id === historyId);
+            if (!target || !target.snapshot) return;
+
+            monsters = JSON.parse(JSON.stringify(target.snapshot.monsters));
+            quests = JSON.parse(JSON.stringify(target.snapshot.quests));
+            commissionStates = [...target.snapshot.commissionStates];
+            wantedMonsterNames = [...target.snapshot.wantedMonsterNames];
+            selectedCandidateByStep = {};
+
+            recordHistory(`還原操作紀錄：${target.description}`);
+            saveState();
+            updateDropdownOptions();
+            renderRoster();
+            renderQuests();
+            applyFarmingModeUI();
+            refreshCommissionUI();
+            closeHistoryModal();
+            showToast(`已還原至「${target.description}」之狀態`, 'success');
+        }
+
+        function resetAllData() {
+            if (!ensureSyncedBeforeInput()) return;
+            monsters = JSON.parse(JSON.stringify(DEFAULT_MONSTERS));
+            quests = [];
+            currentRegionFilter = 'ALL';
+            selectedCandidateByStep = {};
+            recordHistory('重置全部魔物資料庫與清空任務');
+            saveState();
+            updateDropdownOptions();
+            renderRoster();
+            renderQuests();
+            if (isFarmingMode) {
+                renderUniqueMonsterSelector();
+                renderElementalFarmingPlan();
+            } else {
+                calculateOptimalSolution();
+            }
+            showToast('已重置為預設魔物資料庫與清空任務', 'info');
+        }
+
+        function handleConfirmAction(btn, actionType) {
+            if (!ensureSyncedBeforeInput()) return;
+            if (btn.dataset.confirm !== 'true') {
+                btn.dataset.confirm = 'true';
+                btn._origClass = btn.className;
+                btn._origHTML = btn.innerHTML;
+
+                btn.className = 'px-2.5 py-1 text-xs bg-amber-500 hover:bg-amber-400 text-black font-black rounded-lg ring-2 ring-amber-300 shadow transition cursor-pointer';
+                btn.innerHTML = '⚠️ 確認？';
+
+                btn._resetTimer = setTimeout(() => {
+                    if (btn && btn.isConnected) {
+                        btn.dataset.confirm = 'false';
+                        btn.className = btn._origClass;
+                        btn.innerHTML = btn._origHTML;
+                    }
+                }, 3500);
+                return;
+            }
+
+            if (btn._resetTimer) clearTimeout(btn._resetTimer);
+            btn.dataset.confirm = 'false';
+            if (btn._origClass) btn.className = btn._origClass;
+            if (btn._origHTML) btn.innerHTML = btn._origHTML;
+
+            if (actionType === 'reset') {
+                resetAllData();
+            } else if (actionType === 'clear') {
+                clearQuests();
+            } else if (actionType === 'reset_comm') {
+                resetCommissionAll();
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-900/95 border-emerald-500 text-emerald-100',
+                error: 'bg-red-900/95 border-red-500 text-red-100',
+                info: 'bg-gray-800/95 border-mh-gold text-amber-100'
+            };
+            toast.className = `px-3.5 py-2.5 rounded-xl border shadow-xl text-xs font-bold transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 2500);
+        }
+
+        // ==========================================
+        // 4. 一鍵導出與導入資料 (跨版本共通格式)
+        // ==========================================
+        function buildUniversalExportPayload() {
+            return {
+                format: 'MHO_UNIVERSAL_DATA',
+                schemaVersion: 1,
+                exportedAt: new Date().toISOString(),
+                monsters: monsters.map(m => ({
+                    id: m.id,
+                    name: m.name,
+                    region: m.region,
+                    species: m.species,
+                    isRadiant: Boolean(m.isRadiant),
+                    available: Boolean(m.available),
+                    imgUrl: m.imgUrl || ''
+                })),
+                quests: quests.map(q => ({
+                    id: q.id,
+                    type: q.type,
+                    region: q.region || null,
+                    species: q.species
+                })),
+                commissionStates: [...commissionStates],
+                wantedMonsterNames: [...wantedMonsterNames],
+                customImageMap: { ...customImageMap }
+            };
+        }
+
+        function openTransferModal(mode) {
+            const modal = document.getElementById('transfer-modal');
+            const title = document.getElementById('transfer-modal-title');
+            const desc = document.getElementById('transfer-modal-desc');
+            const textarea = document.getElementById('transfer-textarea');
+            const copyBtn = document.getElementById('transfer-copy-btn');
+            const downloadBtn = document.getElementById('transfer-download-btn');
+            const uploadLabel = document.getElementById('transfer-upload-label');
+            const confirmImportBtn = document.getElementById('transfer-confirm-import-btn');
+
+            if (mode === 'export') {
+                title.textContent = '📤 一鍵導出資料 (跨版本共通)';
+                desc.textContent = '下方為目前所有魔物出沒狀態、今日任務清單、想刷魔物勾選與匿名委託記錄的標準 JSON 代碼。可直接複製或下載保存，在任何版本中導入皆可還原。';
+                textarea.value = JSON.stringify(buildUniversalExportPayload(), null, 2);
+                textarea.readOnly = true;
+                copyBtn.classList.remove('hidden');
+                downloadBtn.classList.remove('hidden');
+                uploadLabel.classList.add('hidden');
+                confirmImportBtn.classList.add('hidden');
+            } else {
+                title.textContent = '📥 一鍵導入資料 (跨版本共通)';
+                desc.textContent = '請貼上先前導出的 JSON 資料代碼，或直接選擇 .json 備份檔，系統將自動相容轉換並還原魔物、任務與委託進度。';
+                textarea.value = '';
+                textarea.readOnly = false;
+                copyBtn.classList.add('hidden');
+                downloadBtn.classList.add('hidden');
+                uploadLabel.classList.remove('hidden');
+                confirmImportBtn.classList.remove('hidden');
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeTransferModal() {
+            document.getElementById('transfer-modal').classList.add('hidden');
+        }
+
+        function copyTransferData() {
+            const textarea = document.getElementById('transfer-textarea');
+            textarea.select();
+            textarea.setSelectionRange(0, 999999);
+            try {
+                document.execCommand('copy');
+                showToast('已複製全部導出資料至剪貼簿！', 'success');
+            } catch (err) {
+                showToast('複製失敗，請手動全選複製', 'error');
+            }
+        }
+
+        function downloadTransferFile() {
+            const dataStr = document.getElementById('transfer-textarea').value;
+            const blob = new Blob([dataStr], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateTag = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `MHO_Daily_Backup_${dateTag}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            showToast('已下載備份檔案', 'success');
+        }
+
+        function handleTransferFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('transfer-textarea').value = e.target.result;
+                showToast('已讀取檔案內容，請點擊「確認導入覆蓋」', 'info');
+            };
+            reader.readAsText(file, 'UTF-8');
+            event.target.value = '';
+        }
+
+        function executeImportData() {
+            if (!ensureSyncedBeforeInput()) return;
+            const raw = document.getElementById('transfer-textarea').value.trim();
+            if (!raw) {
+                showToast('請先貼上或選擇要導入的 JSON 資料', 'error');
+                return;
+            }
+            try {
+                let jsonText = raw;
+                const firstBrace = raw.indexOf('{');
+                const lastBrace = raw.lastIndexOf('}');
+                if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+                    jsonText = raw.slice(firstBrace, lastBrace + 1);
+                }
+
+                const parsed = JSON.parse(jsonText);
+                if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                    throw new Error('無效的資料格式');
+                }
+
+                const hasValidSection =
+                    Array.isArray(parsed.monsters) ||
+                    Array.isArray(parsed.quests) ||
+                    Array.isArray(parsed.commissionStates) ||
+                    Array.isArray(parsed.wantedMonsterNames);
+
+                if (!hasValidSection) {
+                    throw new Error('找不到可導入的魔物、任務或委託資料');
+                }
+
+                if (Array.isArray(parsed.monsters) && parsed.monsters.length > 0) {
+                    monsters = parsed.monsters.map((m, i) => ({
+                        id: m.id || `m_imp_${Date.now()}_${i}`,
+                        name: String(m.name || '未命名魔物'),
+                        region: String(m.region || '未知地區'),
+                        species: String(m.species || SPECIES_MAP[String(m.name || '').replace(/^融光種/, '')] || '未知種'),
+                        isRadiant: typeof m.isRadiant === 'boolean' ? m.isRadiant : String(m.name || '').startsWith('融光種'),
+                        available: typeof m.available === 'boolean' ? m.available : true,
+                        imgUrl: m.imgUrl || ''
+                    }));
+                }
+
+                if (Array.isArray(parsed.quests)) {
+                    quests = parsed.quests.map((q, i) => {
+                        let normalizedType = q.type || 'region_hunt';
+                        if (normalizedType === 'region_radiant') {
+                            normalizedType = 'region_hunt';
+                            q.species = '融光種';
+                        }
+                        return {
+                            id: q.id || `q_imp_${Date.now()}_${i}`,
+                            type: normalizedType,
+                            region: (normalizedType === 'weapon_melee' || normalizedType === 'weapon_ranged') ? null : (q.region || '巨木原野'),
+                            species: q.species || '牙龍種'
+                        };
+                    });
+                }
+
+                if (Array.isArray(parsed.commissionStates) && parsed.commissionStates.length === 40) {
+                    commissionStates = parsed.commissionStates.map(v => Number(v) || 0);
+                }
+
+                if (Array.isArray(parsed.wantedMonsterNames)) {
+                    wantedMonsterNames = parsed.wantedMonsterNames.map(String);
+                }
+
+                if (parsed.customImageMap && typeof parsed.customImageMap === 'object') {
+                    customImageMap = { ...customImageMap, ...parsed.customImageMap };
+                }
+
+                selectedCandidateByStep = {};
+                recordHistory('一鍵導入 JSON 備份資料');
+                saveState();
+                updateDropdownOptions();
+                renderRoster();
+                renderQuests();
+                if (isFarmingMode) {
+                    renderUniqueMonsterSelector();
+                    renderElementalFarmingPlan();
+                } else {
+                    calculateOptimalSolution();
+                }
+                refreshCommissionUI();
+                closeTransferModal();
+                showToast('資料導入成功！已同步更新魔物、任務與委託狀態', 'success');
+            } catch (err) {
+                showToast('導入失敗：請確認貼上的是完整的 JSON 導出代碼（以 { 開頭、} 結尾）', 'error');
+            }
+        }
+
+        // ==========================================
+        // 5. 更新下拉選單、地區頁籤與多選框
+        // ==========================================
+        function updateDropdownOptions() {
+            const regions = [...new Set(monsters.map(m => m.region))];
+            const species = [...new Set(monsters.map(m => m.species))];
+
+            const qRegion = document.getElementById('q-region');
+            const qSpecies = document.getElementById('q-species');
+            if (qRegion) {
+                const prevRegion = qRegion.value;
+                qRegion.innerHTML = regions.map(r => `<option value="${r}">${r}</option>`).join('');
+                if (prevRegion && regions.includes(prevRegion)) {
+                    qRegion.value = prevRegion;
+                }
+            }
+            if (qSpecies) {
+                const prevSpecies = qSpecies.value;
+                qSpecies.innerHTML = species.map(s => `<option value="${s}">${s}</option>`).join('') +
+                    `<option value="融光種" id="opt-species-radiant">🟣 融光種</option>`;
+                if (prevSpecies) qSpecies.value = prevSpecies;
+                handleQuestTypeChange();
+            }
+
+            const speciesDatalist = document.getElementById('species-datalist');
+            if (speciesDatalist) speciesDatalist.innerHTML = species.map(s => `<option value="${s}">`).join('');
+
+            const regionCheckboxes = document.getElementById('new-m-regions-checkboxes');
+            if (regionCheckboxes) {
+                regionCheckboxes.innerHTML = regions.map(r => `
+                    <label class="flex items-center gap-1.5 bg-mh-bg border border-gray-700 hover:border-mh-gold/70 rounded-lg px-2.5 py-1.5 cursor-pointer select-none transition">
+                        <input type="checkbox" name="new-m-region-opt" value="${r}" class="w-3.5 h-3.5 accent-mh-gold rounded">
+                        <span class="text-xs text-gray-200 font-medium">${r}</span>
+                    </label>
+                `).join('');
+            }
+
+            const tabsContainer = document.getElementById('region-filter-tabs');
+            if (tabsContainer) {
+                let tabsHTML = `<button type="button" onclick="setRegionFilter('ALL')" class="px-2 py-0.5 rounded text-xs font-bold transition cursor-pointer ${currentRegionFilter === 'ALL' ? 'bg-mh-gold text-black' : 'bg-mh-bg text-gray-400 hover:text-white border border-mh-border'}">全部</button>`;
+                regions.forEach(r => {
+                    const active = currentRegionFilter === r;
+                    tabsHTML += `<button type="button" onclick="setRegionFilter('${r}')" class="px-2 py-0.5 rounded text-xs font-bold transition cursor-pointer ${active ? 'bg-mh-gold text-black' : 'bg-mh-bg text-gray-400 hover:text-white border border-mh-border'}">${r}</button>`;
+                });
+                tabsContainer.innerHTML = tabsHTML;
+            }
+        }
+
+        function setRegionFilter(region) {
+            currentRegionFilter = region;
+            updateDropdownOptions();
+            renderRoster();
+        }
+
+        // ==========================================
+        // 6. 魔物總表渲染 (極簡綠/紅 PNG + 名稱 Tile)
+        // ==========================================
+        function renderRoster() {
+            const container = document.getElementById('monster-roster-list');
+            const activeCountEl = document.getElementById('active-monster-count');
+            if (!container || !activeCountEl) return;
+
+            const availableCount = monsters.filter(m => m.available).length;
+            activeCountEl.textContent = `${availableCount}/${monsters.length}`;
+
+            const filtered = currentRegionFilter === 'ALL'
+                ? monsters
+                : monsters.filter(m => m.region === currentRegionFilter);
+
+            const grouped = {};
+            filtered.forEach(m => {
+                if (!grouped[m.region]) grouped[m.region] = [];
+                grouped[m.region].push(m);
+            });
+
+            if (Object.keys(grouped).length === 0) {
+                container.innerHTML = `<div class="text-center py-6 text-gray-500 text-xs">此地區尚無魔物資料</div>`;
+                return;
+            }
+
+            let html = '';
+            for (const [region, list] of Object.entries(grouped)) {
+                html += `
+                    <div class="bg-mh-bg/60 rounded-lg p-2 border border-mh-border">
+                        <div class="text-xs font-bold text-mh-gold mb-1.5 flex items-center justify-between">
+                            <span>📍 ${region}</span>
+                            <span class="text-gray-400 font-normal">${list.filter(x => x.available).length}/${list.length} 出沒</span>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 2xl:grid-cols-4 gap-1">
+                `;
+
+                list.forEach(m => {
+                    const isAvail = m.available;
+                    const imgUrl = getMonsterImageUrl(m);
+                    const baseName = m.name.replace(/^融光種/, '');
+                    const shortName = formatShortMonsterName(m.name);
+                    const fallbackUrl = `https://placehold.co/64x64/${m.isRadiant ? '581c87' : '1f2937'}/ffffff?text=${encodeURIComponent(baseName.slice(0, 2))}`;
+                    const captureText = m.isRadiant ? '不可捕獲 (融光種)' : '可捕獲';
+                    const tooltipText = `${m.name}｜種類：${m.species}｜狀態：${captureText}${isDeleteMode ? '（點擊立即刪除）' : ''}`;
+
+                    let cardStyle = '';
+                    if (isDeleteMode) {
+                        cardStyle = 'bg-red-950/90 border-red-400 ring-1 ring-red-400/60 text-white hover:bg-red-800';
+                    } else if (isAvail) {
+                        cardStyle = 'bg-emerald-900/75 border-emerald-500/80 hover:border-emerald-300 text-white shadow-sm';
+                    } else {
+                        cardStyle = 'bg-red-950/75 border-red-600/75 hover:border-red-400 text-red-100 opacity-85 hover:opacity-100';
+                    }
+
+                    html += `
+                        <div
+                            onclick="handleMonsterTileClick('${m.id}')"
+                            title="${tooltipText}"
+                            class="cursor-pointer select-none rounded border px-1 py-0.5 transition flex items-center gap-1 min-w-0 relative ${cardStyle}"
+                        >
+                            <img
+                                src="${imgUrl}"
+                                alt="${m.name}"
+                                loading="lazy"
+                                onerror="this.onerror=null;this.src='${fallbackUrl}';"
+                                class="w-4 h-4 rounded object-contain shrink-0 bg-black/30"
+                            >
+                            <span class="text-xs font-bold truncate leading-tight">${shortName}</span>
+                            ${isDeleteMode ? '<span class="ml-auto text-[10px] text-red-200 font-black shrink-0">✕</span>' : ''}
+                        </div>
+                    `;
+                });
+
+                html += `</div></div>`;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function handleMonsterTileClick(id) {
+            if (isDeleteMode) {
+                deleteMonster(id);
+            } else {
+                toggleMonsterAvailability(id);
+            }
+        }
+
+        function toggleMonsterAvailability(id) {
+            if (!ensureSyncedBeforeInput()) return;
+            const m = monsters.find(item => item.id === id);
+            if (m) {
+                m.available = !m.available;
+                recordHistory(`${m.available ? '勾選出現' : '取消出現'}：${m.name}（${m.region}）`);
+                saveState();
+                renderRoster();
+                if (isFarmingMode) {
+                    renderUniqueMonsterSelector();
+                    renderElementalFarmingPlan();
+                } else {
+                    calculateOptimalSolution();
+                }
+            }
+        }
+
+        function toggleAllMonsters(state) {
+            if (!ensureSyncedBeforeInput()) return;
+            monsters.forEach(m => {
+                if (currentRegionFilter === 'ALL' || m.region === currentRegionFilter) {
+                    m.available = state;
+                }
+            });
+            const scopeText = currentRegionFilter === 'ALL' ? '全部地區' : currentRegionFilter;
+            recordHistory(`${state ? '全選' : '全不選'}魔物（${scopeText}）`);
+            saveState();
+            renderRoster();
+            if (isFarmingMode) {
+                renderUniqueMonsterSelector();
+                renderElementalFarmingPlan();
+            } else {
+                calculateOptimalSolution();
+            }
+        }
+
+        function deleteMonster(id) {
+            if (!ensureSyncedBeforeInput()) return;
+            const target = monsters.find(m => m.id === id);
+            monsters = monsters.filter(m => m.id !== id);
+            if (target) {
+                recordHistory(`刪除魔物資料：${target.name}（${target.region}）`);
+            }
+            saveState();
+            updateDropdownOptions();
+            renderRoster();
+            if (isFarmingMode) {
+                renderUniqueMonsterSelector();
+                renderElementalFarmingPlan();
+            } else {
+                calculateOptimalSolution();
+            }
+            if (target) {
+                showToast(`已刪除「${target.name}（${target.region}）」`, 'info');
+            }
+        }
+
+        function openMonsterModal() {
+            if (!ensureSyncedBeforeInput()) return;
+            updateDropdownOptions();
+            document.getElementById('monster-modal').classList.remove('hidden');
+        }
+
+        function closeMonsterModal() {
+            document.getElementById('monster-modal').classList.add('hidden');
+            document.getElementById('new-m-name').value = '';
+            document.getElementById('new-m-species').value = '';
+            document.getElementById('new-m-img').value = '';
+            document.getElementById('new-m-custom-region').value = '';
+            document.getElementById('new-m-radiant').checked = false;
+            document.querySelectorAll('input[name="new-m-region-opt"]').forEach(cb => cb.checked = false);
+        }
+
+        function addNewMonster() {
+            if (!ensureSyncedBeforeInput()) return;
+            const name = document.getElementById('new-m-name').value.trim();
+            const species = document.getElementById('new-m-species').value.trim();
+            const imgUrl = document.getElementById('new-m-img').value.trim();
+            const isRadiant = document.getElementById('new-m-radiant').checked;
+
+            const selectedRegions = Array.from(document.querySelectorAll('input[name="new-m-region-opt"]:checked'))
+                .map(cb => cb.value);
+            const customInput = document.getElementById('new-m-custom-region').value.trim();
+            if (customInput) {
+                customInput.split(/[,，、\s]+/).filter(Boolean).forEach(r => {
+                    if (!selectedRegions.includes(r)) {
+                        selectedRegions.push(r);
+                    }
+                });
+            }
+
+            if (!name || selectedRegions.length === 0 || !species) {
+                showToast('請填寫魔物名稱、種類，並至少選擇一個出沒地區', 'error');
+                return;
+            }
+
+            if (imgUrl) {
+                customImageMap[name] = imgUrl;
+            }
+
+            const baseTime = Date.now();
+            selectedRegions.forEach((region, idx) => {
+                monsters.push({
+                    id: `m_${baseTime}_${idx}`,
+                    name,
+                    region,
+                    species,
+                    isRadiant,
+                    available: true,
+                    imgUrl
+                });
+            });
+
+            recordHistory(`新增自訂魔物：${name}（${selectedRegions.join('、')}）`);
+            saveState();
+            updateDropdownOptions();
+            renderRoster();
+            if (isFarmingMode) {
+                renderUniqueMonsterSelector();
+                renderElementalFarmingPlan();
+            } else {
+                calculateOptimalSolution();
+            }
+            closeMonsterModal();
+            showToast(`已新增魔物「${name}」至 ${selectedRegions.length} 個地區`, 'success');
+        }
+
+        // ==========================================
+        // 7. 任務輸入與列表管理
+        // ==========================================
+        function handleQuestTypeChange() {
+            const type = document.getElementById('q-type').value;
+            const regionWrapper = document.getElementById('q-region-wrapper');
+            const regionSelect = document.getElementById('q-region');
+            const speciesSelect = document.getElementById('q-species');
+            const radiantOpt = document.getElementById('opt-species-radiant');
+
+            if (type === 'weapon_melee' || type === 'weapon_ranged') {
+                regionWrapper.classList.add('opacity-40', 'pointer-events-none');
+                regionSelect.disabled = true;
+            } else {
+                regionWrapper.classList.remove('opacity-40', 'pointer-events-none');
+                regionSelect.disabled = false;
+            }
+
+            if (radiantOpt && speciesSelect) {
+                if (type === 'region_capture') {
+                    radiantOpt.disabled = true;
+                    radiantOpt.hidden = true;
+                    if (speciesSelect.value === '融光種') {
+                        const firstValid = Array.from(speciesSelect.options).find(o => !o.disabled);
+                        if (firstValid) speciesSelect.value = firstValid.value;
+                    }
+                } else {
+                    radiantOpt.disabled = false;
+                    radiantOpt.hidden = false;
+                }
+            }
+        }
+
+        function addQuest() {
+            if (!ensureSyncedBeforeInput()) return;
+            if (quests.length >= 10) {
+                showToast('每日任務上限為 10 個！請先刪除舊任務再新增。', 'error');
+                return;
+            }
+
+            const type = document.getElementById('q-type').value;
+            const region = document.getElementById('q-region').value;
+            const species = document.getElementById('q-species').value;
+
+            if (!species) {
+                showToast('請選擇魔物種類', 'error');
+                return;
+            }
+
+            if (type === 'region_capture' && species === '融光種') {
+                showToast('融光種無法捕獲，請選擇其他魔物種類！', 'error');
+                return;
+            }
+
+            const newQuest = {
+                id: 'q_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+                type,
+                region: (type === 'weapon_melee' || type === 'weapon_ranged') ? null : region,
+                species
+            };
+
+            quests.push(newQuest);
+            const typeNames = {
+                region_capture: '捕獲',
+                region_hunt: '狩獵',
+                weapon_melee: '近距離',
+                weapon_ranged: '遠距離'
+            };
+            const qDesc = newQuest.region
+                ? `${newQuest.region}[${typeNames[type]}]${species}`
+                : `[${typeNames[type]}]${species}`;
+            recordHistory(`新增任務：${qDesc}`);
+            saveState();
+            renderQuests();
+            if (!isFarmingMode) calculateOptimalSolution();
+        }
+
+        function removeQuest(id) {
+            if (!ensureSyncedBeforeInput()) return;
+            const removed = quests.find(q => q.id === id);
+            quests = quests.filter(q => q.id !== id);
+            if (removed) {
+                const typeNames = {
+                    region_capture: '捕獲',
+                    region_hunt: '狩獵',
+                    region_radiant: '狩獵',
+                    weapon_melee: '近距離',
+                    weapon_ranged: '遠距離'
+                };
+                const qDesc = removed.region
+                    ? `${removed.region}[${typeNames[removed.type] || ''}]${removed.species}`
+                    : `[${typeNames[removed.type] || ''}]${removed.species}`;
+                recordHistory(`移除任務：${qDesc}`);
+            }
+            saveState();
+            renderQuests();
+            if (!isFarmingMode) calculateOptimalSolution();
+        }
+
+        function clearQuests() {
+            if (!ensureSyncedBeforeInput()) return;
+            quests = [];
+            recordHistory('清空全部今日任務');
+            saveState();
+            renderQuests();
+            if (!isFarmingMode) calculateOptimalSolution();
+            showToast('已清空所有任務', 'info');
+        }
+
+        function formatQuestLabel(q, index) {
+            const num = `<span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-gray-700 text-[11px] font-bold text-gray-200 mr-1 shrink-0">${index + 1}</span>`;
+            const isRadiantSpecies = q.species === '融光種';
+            const speciesSpan = isRadiantSpecies
+                ? `<span class="text-purple-300 font-bold">🟣融光種</span>`
+                : `<span class="text-amber-300 font-bold">${q.species}</span>`;
+
+            switch (q.type) {
+                case 'region_capture':
+                    return `${num}<span class="text-gray-200 font-bold">${q.region}</span><span class="text-emerald-400 font-bold">[捕獲]</span>${speciesSpan}`;
+                case 'region_hunt':
+                    return `${num}<span class="text-gray-200 font-bold">${q.region}</span><span class="text-red-400 font-bold">[狩獵]</span>${speciesSpan}`;
+                case 'region_radiant':
+                    return `${num}<span class="text-gray-200 font-bold">${q.region}</span><span class="text-red-400 font-bold">[狩獵]</span><span class="text-purple-300 font-bold">🟣融光種</span>`;
+                case 'weapon_melee':
+                    return `${num}<span class="text-sky-400 font-bold">[近距離]</span>${speciesSpan}`;
+                case 'weapon_ranged':
+                    return `${num}<span class="text-indigo-400 font-bold">[遠距離]</span>${speciesSpan}`;
+            }
+        }
+
+        function renderQuests() {
+            const container = document.getElementById('quest-list');
+            document.getElementById('quest-count').textContent = quests.length;
+
+            if (quests.length === 0) {
+                container.innerHTML = `<div class="col-span-full text-center py-3 bg-mh-bg/40 rounded-lg border border-dashed border-gray-700 text-gray-500 text-xs">尚未加入任何任務 (最多 10 個)</div>`;
+                return;
+            }
+
+            container.innerHTML = quests.map((q, idx) => `
+                <div class="bg-mh-bg border border-mh-border rounded-lg px-2 py-1.5 flex items-center justify-between gap-1 hover:border-gray-600 transition">
+                    <div class="text-xs truncate flex items-center">
+                        ${formatQuestLabel(q, idx)}
+                    </div>
+                    <button type="button" onclick="removeQuest('${q.id}')" class="text-gray-500 hover:text-red-400 px-1 rounded text-xs shrink-0 cursor-pointer" title="移除任務">
+                        ✕
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        // ==========================================
+        // 8. 核心演算法：尋找最優解 (Set Cover)
+        // ==========================================
+        function getSmallFangedWyvernHintHTML() {
+            const fangedHuntQuests = quests.filter(q =>
+                q.species === '牙龍種' &&
+                q.type !== 'region_capture'
+            );
+            if (fangedHuntQuests.length === 0) return '';
+
+            const smallMonsters = [
+                { name: '凶豺龍', region: '巨木原野' },
+                { name: '凶顎龍', region: '巨木原野 / 俱朽之淵' },
+                { name: '貓蜥龍', region: '瑰麗群島' }
+            ];
+
+            const regionMap = {
+                '巨木原野': '(巨木) 凶豺龍, 凶顎龍',
+                '俱朽之淵': '(俱朽) 凶顎龍',
+                '瑰麗群島': '(瑰麗) 貓蜥龍'
+            };
+
+            const requiredRegions = new Set();
+            let hasAnyRegionQuest = false;
+            fangedHuntQuests.forEach(q => {
+                if (q.region && regionMap[q.region]) {
+                    requiredRegions.add(q.region);
+                } else {
+                    hasAnyRegionQuest = true;
+                }
+            });
+
+            const locationHints = [];
+            if (hasAnyRegionQuest) {
+                locationHints.push(regionMap['巨木原野'], regionMap['俱朽之淵'], regionMap['瑰麗群島']);
+            } else {
+                ['巨木原野', '俱朽之淵', '瑰麗群島'].forEach(r => {
+                    if (requiredRegions.has(r)) locationHints.push(regionMap[r]);
+                });
+            }
+
+            const locationSummary = locationHints.length > 0
+                ? locationHints.join(' ／ ')
+                : '(巨木) 凶豺龍, 凶顎龍 ／ (俱朽) 凶顎龍 ／ (瑰麗) 貓蜥龍';
+
+            const encodedQuestIds = encodeURIComponent(JSON.stringify(fangedHuntQuests.map(q => q.id)));
+
+            return `
+                <div class="bg-amber-950/45 border-2 border-amber-400/80 rounded-xl p-3 shadow-lg">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <div class="flex items-center gap-1.5 text-amber-300 font-black text-sm">
+                            <span>⚡</span>
+                            <span>速刷技巧：小型牙龍種快速解任務</span>
+                        </div>
+                        <button type="button" data-confirm="false" onclick="handleCompleteSmallFangedClick(this, '${encodedQuestIds}')" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition cursor-pointer" title="點擊兩次以確認完成並刪除狩獵牙龍種任務">
+                            ✔️ 完成有關任務 (${fangedHuntQuests.length})
+                        </button>
+                    </div>
+                    <div class="text-xs sm:text-sm text-amber-100 font-bold mb-1.5 bg-black/30 px-2.5 py-1.5 rounded-lg border border-amber-500/30">
+                        📍 對應位置：${locationSummary}
+                    </div>
+                    <p class="text-xs sm:text-sm text-gray-200 leading-relaxed mb-2">
+                        偵測到您有 <span class="text-amber-300 font-bold">${fangedHuntQuests.length}</span> 個狩獵「牙龍種」任務，可直接擊殺地圖上的小型魔物快速完成（不消耗大型魔物）：
+                    </p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        ${smallMonsters.map(sm => {
+                            const url = DEFAULT_MONSTER_IMAGES[sm.name] || `https://placehold.co/64x64/78350f/ffffff?text=${encodeURIComponent(sm.name.slice(0, 2))}`;
+                            return `
+                                <span class="inline-flex items-center gap-1.5 bg-mh-bg border border-amber-700/60 px-2 py-1 rounded-lg text-xs font-bold text-amber-200" title="出沒位置：${sm.region}">
+                                    <img src="${url}" alt="${sm.name}" class="w-5 h-5 object-contain rounded" onerror="this.style.display='none'">
+                                    <span>${sm.name}</span>
+                                </span>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function handleCompleteSmallFangedClick(btn, encodedIds) {
+            if (!ensureSyncedBeforeInput()) return;
+            if (btn.dataset.confirm !== 'true') {
+                btn.dataset.confirm = 'true';
+                btn._origClass = btn.className;
+                btn._origHTML = btn.innerHTML;
+                btn.className = 'px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-black text-xs font-black shadow ring-2 ring-amber-300 transition cursor-pointer';
+                btn.innerHTML = '⚠️ 確認完成？';
+
+                btn._resetTimer = setTimeout(() => {
+                    if (btn && btn.isConnected) {
+                        btn.dataset.confirm = 'false';
+                        btn.className = btn._origClass;
+                        btn.innerHTML = btn._origHTML;
+                    }
+                }, 3500);
+                return;
+            }
+
+            if (btn._resetTimer) clearTimeout(btn._resetTimer);
+            try {
+                const idsToRemove = JSON.parse(decodeURIComponent(encodedIds));
+                if (!Array.isArray(idsToRemove) || idsToRemove.length === 0) return;
+
+                const beforeCount = quests.length;
+                quests = quests.filter(q => !idsToRemove.includes(q.id));
+                const removedCount = beforeCount - quests.length;
+
+                if (removedCount > 0) {
+                    selectedCandidateByStep = {};
+                    recordHistory(`速刷完成 ${removedCount} 個狩獵牙龍種任務`);
+                    saveState();
+                    renderQuests();
+                    calculateOptimalSolution();
+                    showToast(`已完成並刪除 ${removedCount} 個狩獵牙龍種任務！`, 'success');
+                }
+            } catch (e) {
+                console.error('完成小型牙龍種任務失敗:', e);
+            }
+        }
+
+        function calculateOptimalSolution() {
+            if (isFarmingMode) {
+                renderElementalFarmingPlan();
+                return;
+            }
+
+            const container = document.getElementById('solution-container');
+            const badge = document.getElementById('solution-badge');
+
+            if (quests.length === 0) {
+                badge.classList.add('hidden');
+                container.innerHTML = `<div class="text-center py-4 text-gray-500 text-sm">請在上方新增任務，系統將即時計算最佳狩獵路線。</div>`;
+                return;
+            }
+
+            const availableMonsters = monsters.filter(m => m.available);
+            const candidateActions = [];
+
+            availableMonsters.forEach(monster => {
+                const methods = monster.isRadiant ? ['slay'] : ['capture', 'slay'];
+                const weapons = ['melee', 'ranged', 'any'];
+
+                methods.forEach(method => {
+                    weapons.forEach(weapon => {
+                        const coveredQuestIndices = [];
+
+                        quests.forEach((q, qIdx) => {
+                            if (q.type === 'region_radiant') {
+                                if (q.region === monster.region && monster.isRadiant) {
+                                    coveredQuestIndices.push(qIdx);
+                                }
+                                return;
+                            }
+
+                            const matchesSpecies = q.species === '融光種'
+                                ? monster.isRadiant
+                                : q.species === monster.species;
+                            if (!matchesSpecies) return;
+
+                            if (q.type === 'region_hunt') {
+                                if (q.region === monster.region) coveredQuestIndices.push(qIdx);
+                            } else if (q.type === 'region_capture') {
+                                if (q.region === monster.region && method === 'capture' && !monster.isRadiant) coveredQuestIndices.push(qIdx);
+                            } else if (q.type === 'weapon_melee') {
+                                if (weapon === 'melee') coveredQuestIndices.push(qIdx);
+                            } else if (q.type === 'weapon_ranged') {
+                                if (weapon === 'ranged') coveredQuestIndices.push(qIdx);
+                            }
+                        });
+
+                        if (coveredQuestIndices.length > 0) {
+                            candidateActions.push({ monster, method, weapon, coveredQuestIndices });
+                        }
+                    });
+                });
+            });
+
+            let uncovered = new Set(quests.map((_, idx) => idx));
+            const selectedSteps = [];
+
+            while (uncovered.size > 0) {
+                let bestAction = null;
+                let bestNewCovered = [];
+                let bestScore = -1;
+
+                for (const action of candidateActions) {
+                    const newlyCovered = action.coveredQuestIndices.filter(idx => uncovered.has(idx));
+                    if (newlyCovered.length === 0) continue;
+
+                    let score = newlyCovered.length * 100;
+                    if (action.weapon === 'any') score += 10;
+                    if (action.method === 'slay') score += 5;
+                    if (!action.monster.isRadiant) score += 2;
+
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestAction = action;
+                        bestNewCovered = newlyCovered;
+                    }
+                }
+
+                if (!bestAction) break;
+
+                const targetKey = [...bestNewCovered].sort((a, b) => a - b).join(',');
+                const equivalentMap = new Map();
+
+                for (const action of candidateActions) {
+                    const newlyCov = action.coveredQuestIndices.filter(idx => uncovered.has(idx));
+                    const key = [...newlyCov].sort((a, b) => a - b).join(',');
+                    if (key === targetKey && action.method === bestAction.method && action.weapon === bestAction.weapon) {
+                        if (!equivalentMap.has(action.monster.id)) {
+                            equivalentMap.set(action.monster.id, action.monster);
+                        }
+                    }
+                }
+
+                const wantedSet = new Set(wantedMonsterNames);
+                const candidateMonsters = Array.from(equivalentMap.values()).sort((a, b) => {
+                    const aWanted = wantedSet.has(a.name) ? 1 : 0;
+                    const bWanted = wantedSet.has(b.name) ? 1 : 0;
+                    if (aWanted !== bWanted) return bWanted - aWanted;
+                    if (a.isRadiant === b.isRadiant) return 0;
+                    return a.isRadiant ? 1 : -1;
+                });
+
+                selectedSteps.push({
+                    ...bestAction,
+                    candidateMonsters,
+                    newlyCoveredIndices: bestNewCovered
+                });
+
+                bestNewCovered.forEach(idx => uncovered.delete(idx));
+            }
+
+            renderSolutionUI(selectedSteps, Array.from(uncovered));
+        }
+
+        function selectStepMonster(stepIdx, monsterId) {
+            selectedCandidateByStep[stepIdx] = monsterId;
+            calculateOptimalSolution();
+        }
+
+        function toggleMonsterMultiplicity(monsterId) {
+            if (multipleMonsterIds.has(monsterId)) {
+                multipleMonsterIds.delete(monsterId);
+            } else {
+                multipleMonsterIds.add(monsterId);
+            }
+            calculateOptimalSolution();
+        }
+
+        function renderSolutionUI(steps, unsolvableIndices) {
+            const container = document.getElementById('solution-container');
+            const badge = document.getElementById('solution-badge');
+            const wantedSet = new Set(wantedMonsterNames);
+
+            badge.classList.remove('hidden');
+            badge.textContent = `出擊 ${steps.length} 場`;
+
+            let html = getSmallFangedWyvernHintHTML();
+
+            if (steps.length > 0) {
+                steps.forEach((step, stepIdx) => {
+                    const candidates = step.candidateMonsters || [step.monster];
+
+                    let chosenId = selectedCandidateByStep[stepIdx];
+                    if (!chosenId || !candidates.some(c => c.id === chosenId)) {
+                        chosenId = candidates[0].id;
+                        selectedCandidateByStep[stepIdx] = chosenId;
+                    }
+                    const chosenMonster = candidates.find(c => c.id === chosenId) || candidates[0];
+                    const isChosenWanted = wantedSet.has(chosenMonster.name);
+                    const isMultiple = multipleMonsterIds.has(chosenMonster.id);
+                    const multiplicityBtnHTML = `
+                        <button type="button" onclick="toggleMonsterMultiplicity('${chosenMonster.id}')" class="px-1 py-0 rounded text-xs font-bold leading-5 border transition cursor-pointer shrink-0 inline-flex items-center ${isMultiple ? 'bg-amber-950/90 text-amber-200 border-amber-500/80 hover:bg-amber-900' : 'bg-sky-950/90 text-sky-200 border-sky-500/80 hover:bg-sky-900'}" title="${isMultiple ? '目前設為「多隻」：按完成僅刪除任務，保留地圖出沒（點擊切換為唯一）' : '目前設為「唯一」：按完成會同步從今日地圖剔除（點擊切換為多隻）'}">
+                            ${isMultiple ? '多隻' : '唯一'}
+                        </button>
+                    `;
+
+                    let weaponTag = '';
+                    if (step.weapon === 'melee') {
+                        weaponTag = `<span class="px-1 py-0 rounded bg-sky-950 text-sky-300 border border-sky-700/70 text-xs font-bold leading-5 inline-flex items-center">🗡️ 近戰</span>`;
+                    } else if (step.weapon === 'ranged') {
+                        weaponTag = `<span class="px-1 py-0 rounded bg-indigo-950 text-indigo-300 border border-indigo-700/70 text-xs font-bold leading-5 inline-flex items-center">🏹 遠程</span>`;
+                    } else {
+                        weaponTag = `<span class="px-1 py-0 rounded bg-gray-800 text-gray-300 border border-gray-600 text-xs font-bold leading-5 inline-flex items-center">⚔️ 任意武器</span>`;
+                    }
+
+                    let methodTag = '';
+                    if (step.method === 'capture') {
+                        methodTag = `<span class="px-1 py-0 rounded bg-emerald-950 text-emerald-300 border border-emerald-600 text-xs font-bold leading-5 inline-flex items-center">🕸️ 必捕獲</span>`;
+                    } else {
+                        methodTag = `<span class="px-1 py-0 rounded bg-red-950/80 text-red-300 border border-red-700/70 text-xs font-bold leading-5 inline-flex items-center">💀 討伐/捕獲</span>`;
+                    }
+
+                    const coveredQuestIds = step.newlyCoveredIndices
+                        .map(qIdx => quests[qIdx]?.id)
+                        .filter(Boolean);
+                    const encodedIds = encodeURIComponent(JSON.stringify(coveredQuestIds));
+
+                    let targetSectionHTML = '';
+                    if (candidates.length > 1) {
+                        const wantedCountInCand = candidates.filter(c => wantedSet.has(c.name)).length;
+                        targetSectionHTML = `
+                            <div class="mb-2">
+                                <div class="text-xs text-amber-300 font-bold mb-1.5 flex items-center justify-between flex-wrap gap-1">
+                                    <span>🎯 可選目標 (${candidates.length}隻皆符合，點擊切換)：</span>
+                                    ${wantedCountInCand > 0 ? `<span class="px-2 py-0 rounded-full bg-emerald-950 text-emerald-200 border border-emerald-400 text-xs font-bold leading-5 shadow-sm inline-flex items-center gap-1"><span>🔥</span> 含 ${wantedCountInCand} 隻刷怪目標</span>` : ''}
+                                </div>
+                                <div class="grid grid-cols-2 gap-1.5">
+                                    ${candidates.map(cand => {
+                                        const isSelected = cand.id === chosenMonster.id;
+                                        const isInFarmingList = wantedSet.has(cand.name);
+                                        const imgUrl = getMonsterImageUrl(cand);
+                                        const weaknessHTML = getMonsterWeaknessBadgesHTML(cand.name, true);
+                                        let tileClass = '';
+                                        if (isSelected && isInFarmingList) {
+                                            tileClass = 'bg-gradient-to-br from-emerald-950/85 to-amber-950/50 border-2 border-mh-gold ring-2 ring-emerald-400/80 text-white shadow-lg';
+                                        } else if (isSelected) {
+                                            tileClass = 'bg-mh-gold/20 border-2 border-mh-gold text-white shadow';
+                                        } else if (isInFarmingList) {
+                                            tileClass = 'bg-emerald-950/60 border-2 border-emerald-400/90 hover:border-emerald-300 text-emerald-50 shadow-md';
+                                        } else {
+                                            tileClass = 'bg-mh-card/70 border border-gray-700 hover:border-gray-500 text-gray-300 opacity-75 hover:opacity-100';
+                                        }
+                                        const farmingTagHTML = isInFarmingList
+                                            ? `<span class="inline-flex items-center gap-0.5 px-1 py-0 rounded bg-emerald-500 text-slate-950 border border-emerald-400 text-xs font-bold leading-5 shrink-0 shadow-sm" title="此魔物同時在您的「目標狩獵魔物總表」刷怪列表中">🔥刷怪</span>`
+                                            : '';
+                                        return `
+                                            <div onclick="selectStepMonster(${stepIdx}, '${cand.id}')" class="cursor-pointer select-none rounded-lg p-1.5 transition flex flex-col gap-1 min-w-0 relative ${tileClass}">
+                                                <div class="flex items-center gap-1.5 min-w-0">
+                                                    <img src="${imgUrl}" alt="${cand.name}" class="w-6 h-6 rounded object-contain shrink-0 ${isInFarmingList ? 'ring-1 ring-emerald-400/70 bg-black/30' : ''}">
+                                                    <span class="min-w-0 flex-1">
+                                                        <span class="inline-flex items-center gap-1 flex-wrap">
+                                                            <span class="text-sm font-black truncate ${isSelected ? 'text-mh-gold' : (isInFarmingList ? 'text-emerald-200' : '')}">${cand.name}</span>
+                                                            ${farmingTagHTML}
+                                                        </span>
+                                                        <span class="inline-flex items-center gap-1 flex-wrap mt-0.5">
+                                                            <span class="text-xs ${isInFarmingList ? 'text-emerald-200/90' : 'text-gray-400'} truncate">📍${cand.region}</span>
+                                                            ${weaknessHTML}
+                                                        </span>
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        const imgUrl = getMonsterImageUrl(chosenMonster);
+                        const weaknessHTML = getMonsterWeaknessBadgesHTML(chosenMonster.name, false);
+                        const farmingTagHTML = isChosenWanted
+                            ? `<span class="px-1 py-0 rounded bg-emerald-950 text-emerald-300 border border-emerald-600/70 text-xs font-bold leading-5 inline-flex items-center shrink-0">🎯 刷怪</span>`
+                            : '';
+                        targetSectionHTML = `
+                            <div class="mb-1 flex items-center gap-1 bg-mh-card/60 p-1 rounded-lg border ${isChosenWanted ? 'border-emerald-500/60' : 'border-mh-border'}">
+                                <img src="${imgUrl}" alt="${chosenMonster.name}" class="w-6 h-6 rounded object-contain shrink-0">
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center flex-wrap gap-1">
+                                        <span class="text-base font-black text-white">${chosenMonster.name}</span>
+                                        <span class="text-xs text-gray-400 mt-0.5">
+                                        📍 ${chosenMonster.region}
+                                        </span>
+                                        ${weaknessHTML}
+                                        ${farmingTagHTML}
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    html += `
+                        <div class="bg-mh-bg border border-mh-gold/40 rounded-lg p-3 shadow">
+                            <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="w-6 h-6 rounded bg-mh-gold text-black font-black flex items-center justify-center text-sm shrink-0">${stepIdx + 1}</span>
+                                    <span class="text-sm font-black text-white">${chosenMonster.name}</span>
+                                    ${multiplicityBtnHTML}
+                                    ${isChosenWanted ? `<span class="px-1 py-0 rounded bg-emerald-950 text-emerald-300 border border-emerald-600/70 text-xs font-bold leading-5 inline-flex items-center shrink-0">🎯 刷怪</span>` : ''}
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    ${weaponTag}
+                                    ${methodTag}
+                                    <button type="button" data-confirm="false" onclick="handleCompleteStepClick(this, '${encodedIds}', '${chosenMonster.id}')" class="px-1 py-0 rounded bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-500 text-xs font-bold leading-5 inline-flex items-center transition cursor-pointer" title="${isMultiple ? '點擊兩次確認完成任務（已設為多隻，地圖魔物將保留）' : '點擊兩次確認完成任務並將此魔物從今日地圖剔除'}">
+                                        ✔️ 完成
+                                    </button>
+                                </div>
+                            </div>
+
+                            ${targetSectionHTML}
+
+                            <div class="bg-mh-card/80 rounded-lg p-2 border border-mh-border">
+                                <div class="text-xs font-bold text-mh-gold mb-1">✅ 達成 ${step.newlyCoveredIndices.length} 個任務：</div>
+                                <ul class="space-y-1">
+                                    ${step.newlyCoveredIndices.map(qIdx => `
+                                        <li class="text-xs sm:text-sm text-gray-200 flex items-center">
+                                            ${formatQuestLabel(quests[qIdx], qIdx)}
+                                        </li>
+                                    `).join('')}
+                                </ul>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+
+            if (unsolvableIndices.length > 0) {
+                html += `
+                    <div class="bg-red-950/30 border border-red-700/70 rounded-lg p-3">
+                        <div class="text-red-400 font-bold text-sm mb-1.5">⚠️ ${unsolvableIndices.length} 個任務今日無符合魔物：</div>
+                        <ul class="space-y-1">
+                            ${unsolvableIndices.map(qIdx => `
+                                <li class="text-xs sm:text-sm text-red-200 bg-red-950/40 px-2.5 py-1 rounded border border-red-900/50">
+                                    ${formatQuestLabel(quests[qIdx], qIdx)}
+                                </li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function handleCompleteStepClick(btn, encodedIds, monsterId) {
+            if (btn.dataset.confirm !== 'true') {
+                btn.dataset.confirm = 'true';
+                btn.className = 'px-1 py-0 rounded bg-amber-500 hover:bg-amber-400 text-black border border-amber-300 text-xs font-bold leading-5 inline-flex items-center ring-2 ring-amber-300 shadow transition cursor-pointer';
+                btn.innerHTML = '⚠️ 確認完成？';
+
+                btn._resetTimer = setTimeout(() => {
+                    if (btn && btn.isConnected) {
+                        btn.dataset.confirm = 'false';
+                        btn.className = 'px-1 py-0 rounded bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-500 text-xs font-bold leading-5 inline-flex items-center transition cursor-pointer';
+                        btn.innerHTML = '✔️ 完成';
+                    }
+                }, 3500);
+                return;
+            }
+
+            if (btn._resetTimer) clearTimeout(btn._resetTimer);
+            btn.dataset.confirm = 'false';
+            btn.className = 'px-1 py-0 rounded bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-500 text-xs font-bold leading-5 inline-flex items-center transition cursor-pointer';
+            btn.innerHTML = '✔️ 完成';
+
+            completeStepQuests(encodedIds, monsterId);
+        }
+
+        function completeStepQuests(encodedIds, monsterId) {
+            if (!ensureSyncedBeforeInput()) return;
+            try {
+                const idsToRemove = JSON.parse(decodeURIComponent(encodedIds));
+                if (!Array.isArray(idsToRemove) || idsToRemove.length === 0) return;
+
+                const beforeCount = quests.length;
+                quests = quests.filter(q => !idsToRemove.includes(q.id));
+                const removedCount = beforeCount - quests.length;
+
+                const isMultiple = monsterId ? multipleMonsterIds.has(monsterId) : false;
+                let excludedMonsterLabel = '';
+                let retainedMonsterLabel = '';
+
+                if (monsterId) {
+                    const targetMonster = monsters.find(m => m.id === monsterId);
+                    if (targetMonster && targetMonster.available) {
+                        if (isMultiple) {
+                            retainedMonsterLabel = `${targetMonster.name}（${targetMonster.region}）`;
+                        } else {
+                            targetMonster.available = false;
+                            excludedMonsterLabel = `${targetMonster.name}（${targetMonster.region}）`;
+                        }
+                    }
+                }
+
+                selectedCandidateByStep = {};
+
+                if (removedCount > 0 || excludedMonsterLabel) {
+                    const summaryParts = [];
+                    if (removedCount > 0) summaryParts.push(`刪除 ${removedCount} 個任務`);
+                    if (excludedMonsterLabel) {
+                        summaryParts.push(`從地圖剔除「${excludedMonsterLabel}」`);
+                    } else if (retainedMonsterLabel) {
+                        summaryParts.push(`保留多隻魔物「${retainedMonsterLabel}」`);
+                    }
+                    recordHistory(`完成狩獵場次：${summaryParts.join('，')}`);
+
+                    saveState();
+                    renderRoster();
+                    renderQuests();
+                    renderUniqueMonsterSelector();
+                    calculateOptimalSolution();
+
+                    let toastMsg = `已完成並刪除 ${removedCount} 個相關任務！`;
+                    if (excludedMonsterLabel) {
+                        toastMsg = `已完成 ${removedCount} 個任務，並將「${excludedMonsterLabel}」從今日地圖剔除！`;
+                    } else if (retainedMonsterLabel) {
+                        toastMsg = `已完成 ${removedCount} 個任務，已保留多隻魔物「${retainedMonsterLabel}」於地圖中！`;
+                    }
+                    showToast(toastMsg, 'success');
+                }
+            } catch (e) {
+                console.error('完成任務與剔除魔物失敗:', e);
+            }
+        }
+
+        // ==========================================
+        // 9. MH旅人匿名委託 完整整合邏輯
+        // ==========================================
+        function initCommissionGrid() {
+            const gridContainer = document.getElementById('comm-grid-container');
+            if (!gridContainer) return;
+            gridContainer.innerHTML = '';
+            for (let i = 0; i < 40; i++) {
+                const box = document.createElement('div');
+                box.id = `comm-box-${i}`;
+                box.onclick = () => handleCommBoxClick(i);
+                gridContainer.appendChild(box);
+            }
+            refreshCommissionUI();
+        }
+
+        function getCommBoxClass(state) {
+            const base = "h-7 relative rounded border flex items-center justify-center cursor-pointer select-none font-bold transition overflow-hidden ";
+            if (state === 0) return base + "bg-slate-950 border-slate-800 text-slate-500 hover:border-slate-600";
+            if (state === 1) return base + "bg-blue-600 border-blue-400 text-white";
+            if (state === 2) return base + "bg-purple-600 border-purple-400 text-white";
+            if (state === 3) return base + "bg-amber-500 border-amber-300 text-slate-950 animate-pulse";
+            return base;
+        }
+
+        function getCommStateLabel(state) {
+            if (state === 1) return '1萬';
+            if (state === 2) return '3萬';
+            if (state === 3) return '20萬';
+            return '';
+        }
+
+        function handleCommBoxClick(index) {
+            if (!ensureSyncedBeforeInput()) return;
+            commissionStates[index] = (commissionStates[index] + 1) % 4;
+            const labels = ['未開', '1萬(藍)', '3萬(紫)', '20萬(黃)'];
+            recordHistory(`匿名委託第 ${index + 1} 格切換為「${labels[commissionStates[index]]}」`);
+            refreshCommissionUI();
+            saveState();
+        }
+
+        function recordNextComm(type) {
+            if (!ensureSyncedBeforeInput()) return;
+            const emptyIndex = commissionStates.indexOf(0);
+            if (emptyIndex === -1) {
+                showToast("今日 40 次委託已達上限！", "error");
+                return;
+            }
+            commissionStates[emptyIndex] = type;
+            const labels = ['', '1萬(藍)', '3萬(紫)', '20萬(黃)'];
+            recordHistory(`匿名委託第 ${emptyIndex + 1} 格記錄「${labels[type]}」`);
+            refreshCommissionUI();
+            saveState();
+        }
+
+        function resetCommissionAll() {
+            if (!ensureSyncedBeforeInput()) return;
+            commissionStates.fill(0);
+            recordHistory('重置匿名委託 1-40 格記錄');
+            refreshCommissionUI();
+            saveState();
+            showToast("已重置所有匿名委託記錄", "info");
+        }
+
+        function formatCompactSilver(num) {
+            const abs = Math.abs(num);
+            const sign = num < 0 ? '-' : '';
+            if (abs >= 10000) {
+                const wan = abs / 10000;
+                return `${sign}${Number.isInteger(wan) ? wan : wan.toFixed(1)}萬`;
+            }
+            return num.toLocaleString();
+        }
+
+        function refreshCommissionUI() {
+            for (let i = 0; i < 40; i++) {
+                const box = document.getElementById(`comm-box-${i}`);
+                if (!box) continue;
+                box.className = getCommBoxClass(commissionStates[i]);
+                const label = getCommStateLabel(commissionStates[i]);
+                box.innerHTML = label
+                    ? `<span class="text-[9px] opacity-60 absolute top-0 left-0.5 leading-none">${i + 1}</span><span class="text-[11px] font-black leading-none mt-1">${label}</span>`
+                    : `<span class="text-[10px] opacity-60 leading-none">${i + 1}</span>`;
+            }
+
+            let totalOpened = 0;
+            let c10k = 0;
+            let c30k = 0;
+            let c200k = 0;
+            let sinceLast200k = 0;
+            let sinceLast30k = 0;
+            let pityTriggered200k = 0;
+            let pityTriggered30k = 0;
+
+            for (let i = 0; i < 40; i++) {
+                const val = commissionStates[i];
+                if (val > 0) {
+                    totalOpened++;
+                    if (val === 1) {
+                        c10k++;
+                        sinceLast200k++;
+                        sinceLast30k++;
+                    } else if (val === 2) {
+                        c30k++;
+                        sinceLast200k++;
+                        if (sinceLast30k >= 9 && pityTriggered30k < 4) {
+                            pityTriggered30k++;
+                        }
+                        sinceLast30k = 0;
+                    } else if (val === 3) {
+                        c200k++;
+                        if (sinceLast200k >= 19 && pityTriggered200k < 2) {
+                            pityTriggered200k++;
+                        }
+                        sinceLast200k = 0;
+                        sinceLast30k++;
+                    }
+                }
+            }
+
+            const cost = totalOpened * 30000;
+            const earned = (c10k * 10000) + (c30k * 30000) + (c200k * 200000);
+            const profit = earned - cost;
+
+            const statCountEl = document.getElementById('comm-stat-count');
+            const statCostEl = document.getElementById('comm-stat-cost');
+            const statEarnedEl = document.getElementById('comm-stat-earned');
+            const statProfitEl = document.getElementById('comm-stat-profit');
+
+            if (statCountEl) statCountEl.textContent = `${totalOpened}/40`;
+            if (statCostEl) statCostEl.textContent = formatCompactSilver(cost);
+            if (statEarnedEl) statEarnedEl.textContent = formatCompactSilver(earned);
+
+            if (statProfitEl) {
+                if (profit >= 0) {
+                    statProfitEl.textContent = (profit > 0 ? '+' : '') + formatCompactSilver(profit);
+                    statProfitEl.className = "text-sm font-black text-emerald-400 mt-0.5 truncate";
+                } else {
+                    statProfitEl.textContent = formatCompactSilver(profit);
+                    statProfitEl.className = "text-sm font-black text-rose-400 mt-0.5 truncate";
+                }
+            }
+
+            const c10kEl = document.getElementById('comm-count-10k');
+            const c30kEl = document.getElementById('comm-count-30k');
+            const c200kEl = document.getElementById('comm-count-200k');
+            if (c10kEl) c10kEl.textContent = `${c10k}次`;
+            if (c30kEl) c30kEl.textContent = `${c30k}次`;
+            if (c200kEl) c200kEl.textContent = `${c200k}次`;
+
+            const rem200k = Math.max(0, 20 - sinceLast200k);
+            const rem30k = Math.max(0, 10 - sinceLast30k);
+
+            const pity200kEl = document.getElementById('comm-pity-200k');
+            const pity30kEl = document.getElementById('comm-pity-30k');
+            const pityBox200kEl = document.getElementById('comm-pity-box-200k');
+            const pityBox30kEl = document.getElementById('comm-pity-box-30k');
+
+            if (pity200kEl && pityBox200kEl) {
+                if (pityTriggered200k >= 2 || c200k >= 2) {
+                    pity200kEl.textContent = '上限';
+                    pity200kEl.className = 'text-xs font-bold text-gray-400 mt-0.5 leading-tight';
+                    pityBox200kEl.classList.remove('pity-flash-amber');
+                } else if (rem200k === 1) {
+                    pity200kEl.textContent = '✨剩1次!';
+                    pity200kEl.className = 'text-xs font-black text-amber-300 mt-0.5 leading-tight animate-pulse';
+                    pityBox200kEl.classList.add('pity-flash-amber');
+                } else {
+                    pity200kEl.textContent = `剩${rem200k}次`;
+                    pity200kEl.className = 'text-xs font-black text-amber-200 mt-0.5 leading-tight';
+                    pityBox200kEl.classList.remove('pity-flash-amber');
+                }
+            }
+
+            if (pity30kEl && pityBox30kEl) {
+                if (pityTriggered30k >= 4 || c30k >= 4) {
+                    pity30kEl.textContent = '上限';
+                    pity30kEl.className = 'text-xs font-bold text-gray-400 mt-0.5 leading-tight';
+                    pityBox30kEl.classList.remove('pity-flash-purple');
+                } else if (rem30k === 1) {
+                    pity30kEl.textContent = '✨剩1次!';
+                    pity30kEl.className = 'text-xs font-black text-purple-200 mt-0.5 leading-tight animate-pulse';
+                    pityBox30kEl.classList.add('pity-flash-purple');
+                } else {
+                    pity30kEl.textContent = `剩${rem30k}次`;
+                    pity30kEl.className = 'text-xs font-black text-purple-200 mt-0.5 leading-tight';
+                    pityBox30kEl.classList.remove('pity-flash-purple');
+                }
+            }
+        }
+
+        // 掛載全域函式供 HTML inline 事件呼叫
+        window.openMonsterModal = openMonsterModal;
+        window.closeMonsterModal = closeMonsterModal;
+        window.addNewMonster = addNewMonster;
+        window.openTransferModal = openTransferModal;
+        window.closeTransferModal = closeTransferModal;
+        window.copyTransferData = copyTransferData;
+        window.downloadTransferFile = downloadTransferFile;
+        window.handleTransferFileUpload = handleTransferFileUpload;
+        window.executeImportData = executeImportData;
+        window.resetAllData = resetAllData;
+        window.handleConfirmAction = handleConfirmAction;
+        window.toggleRosterMinimize = toggleRosterMinimize;
+        window.toggleQuestListMinimize = toggleQuestListMinimize;
+        window.toggleShowEffectiveMonsters = toggleShowEffectiveMonsters;
+        window.toggleDeleteMode = toggleDeleteMode;
+        window.toggleAllMonsters = toggleAllMonsters;
+        window.setRegionFilter = setRegionFilter;
+        window.handleMonsterTileClick = handleMonsterTileClick;
+        window.toggleMonsterAvailability = toggleMonsterAvailability;
+        window.deleteMonster = deleteMonster;
+        window.handleQuestTypeChange = handleQuestTypeChange;
+        window.addQuest = addQuest;
+        window.removeQuest = removeQuest;
+        window.clearQuests = clearQuests;
+        window.selectStepMonster = selectStepMonster;
+        window.toggleMonsterMultiplicity = toggleMonsterMultiplicity;
+        window.handleCompleteStepClick = handleCompleteStepClick;
+        window.completeStepQuests = completeStepQuests;
+        window.handleCompleteSmallFangedClick = handleCompleteSmallFangedClick;
+        window.recordNextComm = recordNextComm;
+        window.resetCommissionAll = resetCommissionAll;
+        window.toggleFarmingMode = toggleFarmingMode;
+        window.toggleWantedMonster = toggleWantedMonster;
+        window.toggleAllWantedMonsters = toggleAllWantedMonsters;
+        window.handleFarmingMonsterHuntedClick = handleFarmingMonsterHuntedClick;
+        window.markFarmingMonsterHunted = markFarmingMonsterHunted;
+        window.openHistoryModal = openHistoryModal;
+        window.closeHistoryModal = closeHistoryModal;
+        window.restoreHistorySnapshot = restoreHistorySnapshot;
+        window.openSyncModal = openSyncModal;
+        window.closeSyncModal = closeSyncModal;
+        window.saveGoogleSheetUrl = saveGoogleSheetUrl;
+        window.disconnectGoogleSheetSync = disconnectGoogleSheetSync;
+        window.syncFromGoogleSheet = syncFromGoogleSheet;
+
+        if (document.readyState === 'loading') {
+            window.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    </script>
+</body>
+</html>
