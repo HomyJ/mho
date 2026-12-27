@@ -172,7 +172,7 @@
             <div id="monster-roster-list" class="space-y-2.5 max-h-[calc(100vh-175px)] overflow-y-auto pr-0.5"></div>
         </section>
 
-        <!-- 中間欄：今日任務清單 & 推薦狩獵最優解方案 -->
+        <!-- 中間欄：今日任務清單 & 緊急委託 / 目標狩獵魔物總表 -->
         <section id="quest-center-section" class="lg:col-span-4 flex flex-col gap-3">
             <div class="bg-mh-card border border-mh-border rounded-xl p-3 shadow-lg">
                 <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
@@ -229,124 +229,137 @@
                 </div>
             </div>
 
-            <div class="bg-mh-card border border-mh-gold/50 rounded-xl p-3 shadow-lg">
-                <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2 pb-1.5 border-b border-mh-border">
-                    <h2 id="solution-section-title" class="text-base font-black text-mh-gold flex items-center gap-1.5">
-                        <span>✨</span> 狩獵方案
-                    </h2>
-                    <div class="flex items-center gap-1.5">
-                        <button type="button" id="show-effective-toggle-btn" onclick="toggleShowEffectiveMonsters()" class="hidden px-2.5 py-0.5 text-xs font-bold rounded-full border transition flex items-center gap-1.5 bg-mh-bg hover:bg-gray-800 text-gray-300 border-gray-600 cursor-pointer" title="切換是否顯示一般「有效」弱點的魔物">
-                            <span id="show-effective-indicator" class="w-2 h-2 rounded-full bg-gray-500"></span>
-                            <span>+有效</span>
+            <!-- 中間欄下方：MH旅人緊急委託（可收合，保留1萬3萬20萬頂列） -->
+            <div id="commission-middle-card" class="bg-mh-card border border-mh-border rounded-xl p-3 shadow-lg flex flex-col gap-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <div class="w-7 h-7 rounded-full overflow-hidden border border-blue-500 shrink-0 bg-slate-800">
+                            <img src="https://i.imgur.com/z3VABti.jpeg" alt="委託頭像" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='https://placehold.co/60x60/2563eb/ffffff?text=G';">
+                        </div>
+                        <h2 class="text-sm font-black text-white truncate">緊急委託</h2>
+                    </div>
+
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="recordNextComm(1)" class="px-2 py-1 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded text-xs transition flex items-center gap-1 cursor-pointer" title="記錄 1萬 (藍)">
+                            <span class="w-2 h-2 rounded-full bg-blue-200 inline-block"></span>1萬
                         </button>
-                        <div id="solution-badge" class="hidden px-2.5 py-0.5 bg-mh-gold/20 border border-mh-gold text-mh-gold rounded-full text-xs font-bold">
-                            出擊 0 場
+                        <button type="button" onclick="recordNextComm(2)" class="px-2 py-1 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded text-xs transition flex items-center gap-1 cursor-pointer" title="記錄 3萬 (紫)">
+                            <span class="w-2 h-2 rounded-full bg-purple-200 inline-block"></span>3萬
+                        </button>
+                        <button type="button" onclick="recordNextComm(3)" class="px-2 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded text-xs transition flex items-center gap-1 cursor-pointer" title="記錄 20萬 (黃)">
+                            <span class="w-2 h-2 rounded-full bg-amber-100 inline-block"></span>20萬
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" data-confirm="false" onclick="handleConfirmAction(this, 'reset_comm')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded text-xs border border-slate-700 transition cursor-pointer">
+                            🔄 重置
+                        </button>
+                        <button type="button" id="comm-minimize-btn" onclick="toggleCommMinimize()" class="px-2 py-1 bg-mh-bg hover:bg-gray-800 text-mh-gold rounded border border-mh-border text-xs font-bold transition cursor-pointer" title="收合或展開緊急委託明細">
+                            ▲ 收合
+                        </button>
+                    </div>
+                </div>
+
+                <div id="comm-collapsible-body" class="flex flex-col gap-2.5 pt-2 border-t border-mh-border">
+                    <div class="grid grid-cols-4 gap-1.5 text-center">
+                        <div class="bg-mh-bg border border-mh-border rounded-lg p-1.5 flex flex-col justify-center">
+                            <div class="text-gray-400 text-[11px] leading-tight truncate">已使用次數</div>
+                            <div id="comm-stat-count" class="text-sm font-black text-white mt-0.5">0/30</div>
+                        </div>
+                        <div class="bg-mh-bg border border-mh-border rounded-lg p-1.5 flex flex-col justify-center">
+                            <div class="text-gray-400 text-[11px] leading-tight truncate">淨利 / 虧損</div>
+                            <div id="comm-stat-profit" class="text-sm font-black text-white mt-0.5 truncate">0</div>
+                        </div>
+                        <div class="bg-mh-bg border border-mh-border rounded-lg p-1.5 flex flex-col justify-center">
+                            <div class="text-gray-400 text-[11px] leading-tight truncate">總花費銀幣</div>
+                            <div id="comm-stat-cost" class="text-sm font-bold text-slate-200 mt-0.5 truncate">0</div>
+                        </div>
+                        <div class="bg-mh-bg border border-mh-border rounded-lg p-1.5 flex flex-col justify-center">
+                            <div class="text-gray-400 text-[11px] leading-tight truncate">總獲得銀幣</div>
+                            <div id="comm-stat-earned" class="text-sm font-bold text-emerald-400 mt-0.5 truncate">0</div>
                         </div>
                     </div>
-                </div>
 
-                <div id="solution-container" class="space-y-2.5 max-h-[calc(100vh-370px)] min-h-[220px] overflow-y-auto pr-0.5">
-                    <div class="text-center py-4 text-gray-500 text-sm">
-                        請在上方新增任務，系統將即時計算最佳狩獵路線。
+                    <div class="grid grid-cols-5 gap-1 text-center">
+                        <div id="comm-pity-box-200k" class="bg-mh-bg border border-mh-border rounded-lg p-1.5 flex flex-col justify-between transition-all">
+                            <div class="text-amber-400 text-[11px] font-bold leading-tight">20萬保底</div>
+                            <div id="comm-pity-200k" class="text-xs font-black text-amber-200 mt-0.5 leading-tight">剩15次</div>
+                        </div>
+                        <div id="comm-pity-box-30k" class="bg-mh-bg border border-mh-border rounded-lg p-1.5 flex flex-col justify-between transition-all">
+                            <div class="text-purple-400 text-[11px] font-bold leading-tight">3萬保底</div>
+                            <div id="comm-pity-30k" class="text-xs font-black text-purple-200 mt-0.5 leading-tight">剩7次</div>
+                        </div>
+                        <div class="bg-blue-950/40 border border-blue-900/50 rounded-lg p-1.5 flex flex-col justify-between">
+                            <div class="text-blue-400 text-[11px] font-bold leading-tight">1萬任務</div>
+                            <div id="comm-count-10k" class="text-xs font-black text-white mt-0.5">0次</div>
+                        </div>
+                        <div class="bg-purple-950/40 border border-purple-900/50 rounded-lg p-1.5 flex flex-col justify-between">
+                            <div class="text-purple-400 text-[11px] font-bold leading-tight">3萬任務</div>
+                            <div id="comm-count-30k" class="text-xs font-black text-white mt-0.5">0次</div>
+                        </div>
+                        <div class="bg-amber-950/40 border border-amber-900/50 rounded-lg p-1.5 flex flex-col justify-between">
+                            <div class="text-amber-400 text-[11px] font-bold leading-tight">20萬任務</div>
+                            <div id="comm-count-200k" class="text-xs font-black text-white mt-0.5">0次</div>
+                        </div>
                     </div>
+
+                    <div class="bg-mh-bg border border-mh-border rounded-lg p-1.5">
+                        <div class="flex items-center justify-between text-[11px] text-gray-400 mb-1">
+                            <span>1-30 格狀態 (點擊切換)</span>
+                            <span>黑:無 藍:1萬 紫:3萬 黃:20萬</span>
+                        </div>
+                        <div id="comm-grid-container" class="grid grid-cols-5 lg:grid-cols-10 gap-0.5"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 中間欄下方替代模式：無分地區目標魔物選擇表（可收合，保留全選/清空頂列） -->
+            <div id="farming-target-middle-card" class="hidden bg-mh-card border border-mh-gold/60 rounded-xl p-3 shadow-lg flex flex-col gap-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <h2 class="text-sm font-black text-mh-gold truncate">🎯 目標狩獵魔物總表</h2>
+                        <span class="text-xs text-gray-400 shrink-0">(<span id="wanted-monster-count" class="text-emerald-400 font-bold">0</span>/<span id="unique-monster-total">36</span> 已選)</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="toggleAllWantedMonsters(true)" class="px-2 py-0.5 text-xs bg-emerald-950/70 hover:bg-emerald-900 text-emerald-200 rounded border border-emerald-700/60 transition cursor-pointer">全選</button>
+                        <button type="button" onclick="toggleAllWantedMonsters(false)" class="px-2 py-0.5 text-xs bg-red-950/70 hover:bg-red-900 text-red-200 rounded border border-red-700/60 transition cursor-pointer">清空</button>
+                        <button type="button" id="farming-target-minimize-btn" onclick="toggleFarmingTargetMinimize()" class="px-2 py-0.5 text-xs bg-mh-bg hover:bg-gray-800 text-mh-gold rounded border border-mh-border font-bold transition cursor-pointer" title="收合或展開目標魔物列表">
+                            ▲ 收合
+                        </button>
+                    </div>
+                </div>
+                <div id="farming-target-collapsible-body" class="flex flex-col gap-2 pt-2 border-t border-mh-border">
+                    <p class="text-xs text-gray-400 leading-snug">
+                        點選想刷的魔物（綠色＝想打，灰色＝不打）。系統將自動比對「今日地圖有出現」的魔物並依元素弱點分組。
+                    </p>
+                    <div id="unique-monster-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-1 max-h-[calc(100vh-210px)] overflow-y-auto pr-0.5"></div>
                 </div>
             </div>
         </section>
 
-        <!-- 右側欄：MH旅人緊急委託 -->
-        <section id="commission-right-section" class="lg:col-span-3 bg-mh-card border border-mh-border rounded-xl p-3 shadow-lg flex flex-col gap-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-1.5 pb-2 border-b border-mh-border">
-                <div class="flex items-center gap-1.5 min-w-0">
-                    <div class="w-7 h-7 rounded-full overflow-hidden border border-blue-500 shrink-0 bg-slate-800">
-                        <img src="https://i.imgur.com/z3VABti.jpeg" alt="委託頭像" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='https://placehold.co/60x60/2563eb/ffffff?text=G';">
+        <!-- 右側欄：推薦狩獵最優解方案 / 分類狩獵 -->
+        <section id="solution-right-section" class="lg:col-span-3 bg-mh-card border border-mh-gold/50 rounded-xl p-3 shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2 pb-1.5 border-b border-mh-border">
+                <h2 id="solution-section-title" class="text-base font-black text-mh-gold flex items-center gap-1.5">
+                    <span>✨</span> 狩獵方案
+                </h2>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" id="show-effective-toggle-btn" onclick="toggleShowEffectiveMonsters()" class="hidden px-2.5 py-0.5 text-xs font-bold rounded-full border transition flex items-center gap-1.5 bg-mh-bg hover:bg-gray-800 text-gray-300 border-gray-600 cursor-pointer" title="切換是否顯示一般「有效」弱點的魔物">
+                        <span id="show-effective-indicator" class="w-2 h-2 rounded-full bg-gray-500"></span>
+                        <span>+有效</span>
+                    </button>
+                    <div id="solution-badge" class="hidden px-2.5 py-0.5 bg-mh-gold/20 border border-mh-gold text-mh-gold rounded-full text-xs font-bold">
+                        出擊 0 場
                     </div>
-                    <h2 class="text-sm font-black text-white truncate">緊急委託</h2>
-                </div>
-
-                <div class="flex items-center gap-1 shrink-0">
-                    <button type="button" onclick="recordNextComm(1)" class="px-2 py-1 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded text-xs transition flex items-center gap-1 cursor-pointer" title="記錄 1萬 (藍)">
-                        <span class="w-2 h-2 rounded-full bg-blue-200 inline-block"></span>1萬
-                    </button>
-                    <button type="button" onclick="recordNextComm(2)" class="px-2 py-1 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded text-xs transition flex items-center gap-1 cursor-pointer" title="記錄 3萬 (紫)">
-                        <span class="w-2 h-2 rounded-full bg-purple-200 inline-block"></span>3萬
-                    </button>
-                    <button type="button" onclick="recordNextComm(3)" class="px-2 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded text-xs transition flex items-center gap-1 cursor-pointer" title="記錄 20萬 (黃)">
-                        <span class="w-2 h-2 rounded-full bg-amber-100 inline-block"></span>20萬
-                    </button>
-                </div>
-
-                <button type="button" data-confirm="false" onclick="handleConfirmAction(this, 'reset_comm')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded text-xs border border-slate-700 transition shrink-0 cursor-pointer">
-                    🔄 重置
-                </button>
-            </div>
-
-            <div class="grid grid-cols-4 gap-1.5 text-center">
-                <div class="bg-mh-bg border border-mh-border rounded-lg p-1.5 flex flex-col justify-center">
-                    <div class="text-gray-400 text-[11px] leading-tight truncate">已使用次數</div>
-                    <div id="comm-stat-count" class="text-sm font-black text-white mt-0.5">0/30</div>
-                </div>
-                <div class="bg-mh-bg border border-mh-border rounded-lg p-1.5 flex flex-col justify-center">
-                    <div class="text-gray-400 text-[11px] leading-tight truncate">淨利 / 虧損</div>
-                    <div id="comm-stat-profit" class="text-sm font-black text-white mt-0.5 truncate">0</div>
-                </div>
-                <div class="bg-mh-bg border border-mh-border rounded-lg p-1.5 flex flex-col justify-center">
-                    <div class="text-gray-400 text-[11px] leading-tight truncate">總花費銀幣</div>
-                    <div id="comm-stat-cost" class="text-sm font-bold text-slate-200 mt-0.5 truncate">0</div>
-                </div>
-                <div class="bg-mh-bg border border-mh-border rounded-lg p-1.5 flex flex-col justify-center">
-                    <div class="text-gray-400 text-[11px] leading-tight truncate">總獲得銀幣</div>
-                    <div id="comm-stat-earned" class="text-sm font-bold text-emerald-400 mt-0.5 truncate">0</div>
                 </div>
             </div>
 
-            <div class="grid grid-cols-5 gap-1 text-center">
-                <div id="comm-pity-box-200k" class="bg-mh-bg border border-mh-border rounded-lg p-1.5 flex flex-col justify-between transition-all">
-                    <div class="text-amber-400 text-[11px] font-bold leading-tight">20萬保底</div>
-                    <div id="comm-pity-200k" class="text-xs font-black text-amber-200 mt-0.5 leading-tight">剩15次</div>
-                </div>
-                <div id="comm-pity-box-30k" class="bg-mh-bg border border-mh-border rounded-lg p-1.5 flex flex-col justify-between transition-all">
-                    <div class="text-purple-400 text-[11px] font-bold leading-tight">3萬保底</div>
-                    <div id="comm-pity-30k" class="text-xs font-black text-purple-200 mt-0.5 leading-tight">剩7次</div>
-                </div>
-                <div class="bg-blue-950/40 border border-blue-900/50 rounded-lg p-1.5 flex flex-col justify-between">
-                    <div class="text-blue-400 text-[11px] font-bold leading-tight">1萬任務</div>
-                    <div id="comm-count-10k" class="text-xs font-black text-white mt-0.5">0次</div>
-                </div>
-                <div class="bg-purple-950/40 border border-purple-900/50 rounded-lg p-1.5 flex flex-col justify-between">
-                    <div class="text-purple-400 text-[11px] font-bold leading-tight">3萬任務</div>
-                    <div id="comm-count-30k" class="text-xs font-black text-white mt-0.5">0次</div>
-                </div>
-                <div class="bg-amber-950/40 border border-amber-900/50 rounded-lg p-1.5 flex flex-col justify-between">
-                    <div class="text-amber-400 text-[11px] font-bold leading-tight">20萬任務</div>
-                    <div id="comm-count-200k" class="text-xs font-black text-white mt-0.5">0次</div>
+            <div id="solution-container" class="space-y-2.5 max-h-[calc(100vh-220px)] min-h-[220px] overflow-y-auto pr-0.5">
+                <div class="text-center py-4 text-gray-500 text-sm">
+                    請在上方新增任務，系統將即時計算最佳狩獵路線。
                 </div>
             </div>
-
-            <div class="bg-mh-bg border border-mh-border rounded-lg p-1.5">
-                <div class="flex items-center justify-between text-[11px] text-gray-400 mb-1">
-                    <span>1-30 格狀態 (點擊切換)</span>
-                    <span>黑:無 藍:1萬 紫:3萬 黃:20萬</span>
-                </div>
-                <div id="comm-grid-container" class="grid grid-cols-5 lg:grid-cols-10 gap-0.5"></div>
-            </div>
-        </section>
-
-        <!-- 右側欄替代模式：無分地區目標魔物選擇表 -->
-        <section id="farming-target-section" class="hidden lg:col-span-3 bg-mh-card border border-mh-gold/60 rounded-xl p-3 shadow-lg flex flex-col gap-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-1.5 pb-2 border-b border-mh-border">
-                <div class="flex items-center gap-1.5 min-w-0">
-                    <h2 class="text-sm font-black text-mh-gold truncate">🎯 目標狩獵魔物總表</h2>
-                    <span class="text-xs text-gray-400 shrink-0">(<span id="wanted-monster-count" class="text-emerald-400 font-bold">0</span>/<span id="unique-monster-total">36</span> 已選)</span>
-                </div>
-                <div class="flex items-center gap-1">
-                    <button type="button" onclick="toggleAllWantedMonsters(true)" class="px-2 py-0.5 text-xs bg-emerald-950/70 hover:bg-emerald-900 text-emerald-200 rounded border border-emerald-700/60 transition cursor-pointer">全選</button>
-                    <button type="button" onclick="toggleAllWantedMonsters(false)" class="px-2 py-0.5 text-xs bg-red-950/70 hover:bg-red-900 text-red-200 rounded border border-red-700/60 transition cursor-pointer">清空</button>
-                </div>
-            </div>
-            <p class="text-xs text-gray-400 leading-snug">
-                點選想刷的魔物（綠色＝想打，灰色＝不打）。系統將自動比對「今日地圖有出現」的魔物並依元素弱點分組。
-            </p>
-            <div id="unique-monster-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-1 max-h-[calc(100vh-210px)] overflow-y-auto pr-0.5"></div>
         </section>
 
     </main>
@@ -695,6 +708,8 @@
         let currentRegionFilter = 'ALL';
         let isRosterMinimized = false;
         let isQuestListMinimized = false;
+        let isCommMinimized = false;
+        let isFarmingTargetMinimized = false;
         let showEffectiveInElemental = false;
         let isDeleteMode = false;
         let selectedCandidateByStep = {};
@@ -1425,6 +1440,8 @@
                     customImageMap,
                     isRosterMinimized,
                     isQuestListMinimized,
+                    isCommMinimized,
+                    isFarmingTargetMinimized,
                     showEffectiveInElemental,
                     isFarmingMode,
                     actionHistory,
@@ -1478,6 +1495,12 @@
             if (typeof data.isQuestListMinimized === 'boolean') {
                 isQuestListMinimized = data.isQuestListMinimized;
             }
+            if (typeof data.isCommMinimized === 'boolean') {
+                isCommMinimized = data.isCommMinimized;
+            }
+            if (typeof data.isFarmingTargetMinimized === 'boolean') {
+                isFarmingTargetMinimized = data.isFarmingTargetMinimized;
+            }
             if (typeof data.showEffectiveInElemental === 'boolean') {
                 showEffectiveInElemental = data.showEffectiveInElemental;
             }
@@ -1526,16 +1549,54 @@
                 body.classList.add('hidden');
                 btn.textContent = '▼ 展開';
                 if (solutionContainer) {
-                    solutionContainer.classList.remove('max-h-[calc(100vh-370px)]');
-                    solutionContainer.classList.add('max-h-[calc(100vh-240px)]');
+                    solutionContainer.classList.remove('max-h-[calc(100vh-220px)]');
+                    solutionContainer.classList.add('max-h-[calc(100vh-140px)]');
                 }
             } else {
                 body.classList.remove('hidden');
                 btn.textContent = '▲ 收合';
                 if (solutionContainer) {
-                    solutionContainer.classList.remove('max-h-[calc(100vh-240px)]');
-                    solutionContainer.classList.add('max-h-[calc(100vh-370px)]');
+                    solutionContainer.classList.remove('max-h-[calc(100vh-140px)]');
+                    solutionContainer.classList.add('max-h-[calc(100vh-220px)]');
                 }
+            }
+        }
+
+        function toggleCommMinimize() {
+            isCommMinimized = !isCommMinimized;
+            applyCommMinimizeUI();
+            saveState();
+        }
+
+        function applyCommMinimizeUI() {
+            const body = document.getElementById('comm-collapsible-body');
+            const btn = document.getElementById('comm-minimize-btn');
+            if (!body || !btn) return;
+            if (isCommMinimized) {
+                body.classList.add('hidden');
+                btn.textContent = '▼ 展開';
+            } else {
+                body.classList.remove('hidden');
+                btn.textContent = '▲ 收合';
+            }
+        }
+
+        function toggleFarmingTargetMinimize() {
+            isFarmingTargetMinimized = !isFarmingTargetMinimized;
+            applyFarmingTargetMinimizeUI();
+            saveState();
+        }
+
+        function applyFarmingTargetMinimizeUI() {
+            const body = document.getElementById('farming-target-collapsible-body');
+            const btn = document.getElementById('farming-target-minimize-btn');
+            if (!body || !btn) return;
+            if (isFarmingTargetMinimized) {
+                body.classList.add('hidden');
+                btn.textContent = '▼ 展開';
+            } else {
+                body.classList.remove('hidden');
+                btn.textContent = '▲ 收合';
             }
         }
 
@@ -1564,8 +1625,7 @@
             const rosterSection = document.getElementById('roster-section');
             const headerExpandBtn = document.getElementById('header-expand-roster-btn');
             const questCenterSection = document.getElementById('quest-center-section');
-            const commRightSection = document.getElementById('commission-right-section');
-            const farmingTargetSection = document.getElementById('farming-target-section');
+            const solutionRightSection = document.getElementById('solution-right-section');
             const uniqueMonsterGrid = document.getElementById('unique-monster-grid');
 
             if (isRosterMinimized) {
@@ -1573,12 +1633,8 @@
                 headerExpandBtn.classList.remove('hidden');
                 questCenterSection.classList.remove('lg:col-span-4');
                 questCenterSection.classList.add('lg:col-span-7');
-                commRightSection.classList.remove('lg:col-span-3');
-                commRightSection.classList.add('lg:col-span-5');
-                if (farmingTargetSection) {
-                    farmingTargetSection.classList.remove('lg:col-span-3');
-                    farmingTargetSection.classList.add('lg:col-span-5');
-                }
+                solutionRightSection.classList.remove('lg:col-span-3');
+                solutionRightSection.classList.add('lg:col-span-5');
                 if (uniqueMonsterGrid) {
                     uniqueMonsterGrid.classList.remove('lg:grid-cols-2');
                     uniqueMonsterGrid.classList.add('lg:grid-cols-4');
@@ -1588,12 +1644,8 @@
                 headerExpandBtn.classList.add('hidden');
                 questCenterSection.classList.remove('lg:col-span-7');
                 questCenterSection.classList.add('lg:col-span-4');
-                commRightSection.classList.remove('lg:col-span-5');
-                commRightSection.classList.add('lg:col-span-3');
-                if (farmingTargetSection) {
-                    farmingTargetSection.classList.remove('lg:col-span-5');
-                    farmingTargetSection.classList.add('lg:col-span-3');
-                }
+                solutionRightSection.classList.remove('lg:col-span-5');
+                solutionRightSection.classList.add('lg:col-span-3');
                 if (uniqueMonsterGrid) {
                     uniqueMonsterGrid.classList.remove('lg:grid-cols-4');
                     uniqueMonsterGrid.classList.add('lg:grid-cols-2');
@@ -1611,8 +1663,8 @@
             const btn = document.getElementById('farming-mode-toggle-btn');
             const indicator = document.getElementById('farming-mode-indicator');
             const label = document.getElementById('farming-mode-label');
-            const commSection = document.getElementById('commission-right-section');
-            const farmingSection = document.getElementById('farming-target-section');
+            const commCard = document.getElementById('commission-middle-card');
+            const farmingCard = document.getElementById('farming-target-middle-card');
             const solutionTitle = document.getElementById('solution-section-title');
             const showEffectiveBtn = document.getElementById('show-effective-toggle-btn');
 
@@ -1620,8 +1672,9 @@
                 btn.className = 'px-2.5 py-0.5 text-xs font-black rounded-full border transition flex items-center gap-1.5 bg-emerald-950/90 hover:bg-emerald-900 text-emerald-200 border-emerald-500 shadow cursor-pointer';
                 indicator.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
                 label.textContent = '刷怪中';
-                commSection.classList.add('hidden');
-                farmingSection.classList.remove('hidden');
+                if (commCard) commCard.classList.add('hidden');
+                if (farmingCard) farmingCard.classList.remove('hidden');
+                applyFarmingTargetMinimizeUI();
                 solutionTitle.innerHTML = '<span>⚔️</span> 分類狩獵';
                 if (showEffectiveBtn) {
                     showEffectiveBtn.classList.remove('hidden');
@@ -1633,8 +1686,9 @@
                 btn.className = 'px-2.5 py-0.5 text-xs font-bold rounded-full border transition flex items-center gap-1.5 bg-mh-bg hover:bg-gray-800 text-gray-300 border-gray-600 cursor-pointer';
                 indicator.className = 'w-2 h-2 rounded-full bg-gray-500';
                 label.textContent = '去刷怪';
-                farmingSection.classList.add('hidden');
-                commSection.classList.remove('hidden');
+                if (farmingCard) farmingCard.classList.add('hidden');
+                if (commCard) commCard.classList.remove('hidden');
+                applyCommMinimizeUI();
                 solutionTitle.innerHTML = '<span>✨</span> 狩獵方案';
                 if (showEffectiveBtn) {
                     showEffectiveBtn.classList.add('hidden');
@@ -1849,7 +1903,7 @@
             badge.textContent = `可刷目標 ${matchingInstances.length} 隻`;
 
             if (wantedSet.size === 0) {
-                container.innerHTML = `<div class="text-center py-6 text-gray-400 text-sm">請在右側「目標狩獵魔物總表」點選您想打的魔物。</div>`;
+                container.innerHTML = `<div class="text-center py-6 text-gray-400 text-sm">請在中間「目標狩獵魔物總表」點選您想打的魔物。</div>`;
                 return;
             }
 
@@ -1941,7 +1995,7 @@
             if (!html) {
                 const emptyHint = showEffectiveInElemental
                     ? '您勾選的目標魔物目前無對應的元素弱點屬性資料。'
-                    : '您勾選的目標魔物在「非常有效」弱點中無符合出沒（可開啟上方「顯示有效魔物」檢視一般有效弱點）。';
+                    : '您勾選的目標魔物在「非常有效」弱點中無符合出沒（可開啟上方「+有效」檢視一般有效弱點）。';
                 container.innerHTML = `<div class="text-center py-6 text-amber-300 text-sm">${emptyHint}</div>`;
                 return;
             }
@@ -2109,8 +2163,11 @@
             // 1. 先從本機快取還原並立即渲染介面
             loadFromLocalStorage();
             updateDropdownOptions();
+            handleQuestTypeChange();
             applyRosterMinimizeUI();
             applyQuestListMinimizeUI();
+            applyCommMinimizeUI();
+            applyFarmingTargetMinimizeUI();
             renderRoster();
             renderQuests();
             applyFarmingModeUI();
@@ -2234,8 +2291,11 @@
                         applyStateData(data);
                         saveToLocalStorage();
                         updateDropdownOptions();
+                        handleQuestTypeChange();
                         applyRosterMinimizeUI();
                         applyQuestListMinimizeUI();
+                        applyCommMinimizeUI();
+                        applyFarmingTargetMinimizeUI();
                         renderRoster();
                         renderQuests();
                         applyFarmingModeUI();
@@ -2290,6 +2350,8 @@
                     planSummary: lastPlanSummary,
                     isRosterMinimized,
                     isQuestListMinimized,
+                    isCommMinimized,
+                    isFarmingTargetMinimized,
                     showEffectiveInElemental,
                     isFarmingMode,
                     updatedAt: Date.now()
@@ -2770,7 +2832,12 @@
             saveState();
             updateDropdownOptions();
             renderRoster();
-            if (!isFarmingMode) calculateOptimalSolution();
+            if (isFarmingMode) {
+                renderUniqueMonsterSelector();
+                renderElementalFarmingPlan();
+            } else {
+                calculateOptimalSolution();
+            }
             closeMonsterModal();
             showToast(`已新增「${name}」至 ${regions.length} 個地區`, 'success');
         }
@@ -2795,6 +2862,12 @@
                     commissionStates,
                     wantedMonsterNames,
                     customImageMap,
+                    isRosterMinimized,
+                    isQuestListMinimized,
+                    isCommMinimized,
+                    isFarmingTargetMinimized,
+                    showEffectiveInElemental,
+                    isFarmingMode,
                     updatedAt: Date.now()
                 }, null, 2);
                 confirmBtn.classList.add('hidden');
@@ -2851,15 +2924,15 @@
                 applyStateData(data);
                 saveState();
                 updateDropdownOptions();
+                handleQuestTypeChange();
+                applyRosterMinimizeUI();
+                applyQuestListMinimizeUI();
+                applyCommMinimizeUI();
+                applyFarmingTargetMinimizeUI();
                 renderRoster();
                 renderQuests();
+                applyFarmingModeUI();
                 refreshCommissionUI();
-                if (isFarmingMode) {
-                    renderUniqueMonsterSelector();
-                    renderElementalFarmingPlan();
-                } else {
-                    calculateOptimalSolution();
-                }
                 closeTransferModal();
                 showToast('資料導入成功！', 'success');
             } catch (e) {
@@ -2877,6 +2950,7 @@
             actionHistory = [];
             saveState();
             updateDropdownOptions();
+            handleQuestTypeChange();
             renderRoster();
             renderQuests();
             refreshCommissionUI();
@@ -2904,6 +2978,8 @@
         window.handleConfirmAction = handleConfirmAction;
         window.toggleRosterMinimize = toggleRosterMinimize;
         window.toggleQuestListMinimize = toggleQuestListMinimize;
+        window.toggleCommMinimize = toggleCommMinimize;
+        window.toggleFarmingTargetMinimize = toggleFarmingTargetMinimize;
         window.toggleShowEffectiveMonsters = toggleShowEffectiveMonsters;
         window.toggleDeleteMode = toggleDeleteMode;
         window.toggleAllMonsters = toggleAllMonsters;
