@@ -382,7 +382,7 @@
                         <input type="checkbox" id="new-m-radiant" class="w-4 h-4 accent-purple-500 rounded">
                         <div>
                             <span class="text-xs font-bold text-purple-300">此魔物為「融光種」</span>
-                            <p class="text-[11px] text-gray-400">勾選後，此魔物將無法用來完成「捕獲」任務</p>
+                            <p class="text-[11px] text-gray-400">標記此魔物是否為融光種（影響最優解優先排序）</p>
                         </div>
                     </label>
                 </div>
@@ -796,7 +796,6 @@
             };
             quests.push(newQuest);
             const typeNames = {
-                region_capture: '捕獲',
                 region_hunt: '狩獵',
                 weapon_melee: '近距離',
                 weapon_ranged: '遠距離'
@@ -817,7 +816,6 @@
             quests = quests.filter(q => q.id !== id);
             if (removed) {
                 const typeNames = {
-                    region_capture: '捕獲',
                     region_hunt: '狩獵',
                     region_radiant: '狩獵',
                     weapon_melee: '近距離',
@@ -854,8 +852,6 @@
                 : `<span class="text-amber-300 font-bold">${q.species}</span>`;
 
             switch (q.type) {
-                case 'region_capture':
-                    return `${num}<span class="text-gray-200 font-bold">${q.region}</span><span class="text-emerald-400 font-bold">[捕獲]</span>${speciesSpan}`;
                 case 'region_hunt':
                     return `${num}<span class="text-gray-200 font-bold">${q.region}</span><span class="text-red-400 font-bold">[狩獵]</span>${speciesSpan}`;
                 case 'region_radiant':
@@ -894,8 +890,7 @@
 
         function getSmallFangedWyvernHintHTML() {
             const fangedHuntQuests = quests.filter(q =>
-                q.species === '牙龍種' &&
-                q.type !== 'region_capture'
+                q.species === '牙龍種'
             );
             if (fangedHuntQuests.length === 0) return '';
 
@@ -1030,7 +1025,7 @@
             const candidateActions = [];
 
             availableMonsters.forEach(monster => {
-                const methods = monster.isRadiant ? ['slay'] : ['capture', 'slay'];
+                const methods = ['slay'];
                 const weapons = ['melee', 'ranged', 'any'];
 
                 methods.forEach(method => {
@@ -1052,8 +1047,6 @@
 
                             if (q.type === 'region_hunt') {
                                 if (q.region === monster.region) coveredQuestIndices.push(qIdx);
-                            } else if (q.type === 'region_capture') {
-                                if (q.region === monster.region && method === 'capture' && !monster.isRadiant) coveredQuestIndices.push(qIdx);
                             } else if (q.type === 'weapon_melee') {
                                 if (weapon === 'melee') coveredQuestIndices.push(qIdx);
                             } else if (q.type === 'weapon_ranged') {
@@ -1139,7 +1132,7 @@
                     region: chosenMonster.region,
                     isWanted: wantedSet.has(chosenMonster.name),
                     weapon: step.weapon === 'melee' ? '近戰' : (step.weapon === 'ranged' ? '遠程' : '任意'),
-                    method: step.method === 'capture' ? '必捕獲' : '討伐/捕獲',
+                    method: '討伐',
                     isMultiple: multipleMonsterIds.has(chosenMonster.id),
                     questIds: step.newlyCoveredIndices.map(qIdx => quests[qIdx]?.id).filter(Boolean)
                 };
@@ -1186,11 +1179,7 @@
                     }
 
                     let methodTag = '';
-                    if (step.method === 'capture') {
-                        methodTag = `<span class="px-1 py-0 rounded bg-emerald-950 text-emerald-300 border border-emerald-600 text-xs font-bold leading-5 inline-flex items-center">🕸️ 必捕獲</span>`;
-                    } else {
-                        methodTag = `<span class="px-1 py-0 rounded bg-red-950/80 text-red-300 border border-red-700/70 text-xs font-bold leading-5 inline-flex items-center">💀 討伐/捕獲</span>`;
-                    }
+                    methodTag = `<span class="px-1 py-0 rounded bg-red-950/80 text-red-300 border border-red-700/70 text-xs font-bold leading-5 inline-flex items-center">💀 討伐</span>`;
 
                     const coveredQuestIds = step.newlyCoveredIndices
                         .map(qIdx => quests[qIdx]?.id)
@@ -1808,8 +1797,6 @@
 
                 if (q.type === 'region_hunt') {
                     if (q.region === monster.region) matchedIndices.push(qIdx);
-                } else if (q.type === 'region_capture') {
-                    if (q.region === monster.region && !monster.isRadiant) matchedIndices.push(qIdx);
                 } else if (q.type === 'weapon_melee' || q.type === 'weapon_ranged') {
                     matchedIndices.push(qIdx);
                 }
@@ -2082,8 +2069,7 @@
                     const baseName = m.name.replace(/^融光種/, '');
                     const shortName = formatShortMonsterName(m.name);
                     const fallbackUrl = `https://placehold.co/64x64/${m.isRadiant ? '581c87' : '1f2937'}/ffffff?text=${encodeURIComponent(baseName.slice(0, 2))}`;
-                    const captureText = m.isRadiant ? '不可捕獲 (融光種)' : '可捕獲';
-                    const tooltipText = `${m.name}｜種類：${m.species}｜狀態：${captureText}${isDeleteMode ? '（點擊立即刪除）' : ''}`;
+                    const tooltipText = `${m.name}｜種類：${m.species}${m.isRadiant ? '（融光種）' : ''}${isDeleteMode ? '（點擊立即刪除）' : ''}`;
 
                     let cardStyle = '';
                     if (isDeleteMode) {
