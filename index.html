@@ -653,7 +653,11 @@
             '響翼龍': 'https://img.gamewith.jp/img/b4714c90735e0d9092d6d1d99441d5de.png',
             '融光種巨甲蟲': 'https://img.gamewith.jp/img/caa33150cfcdef0a54b19c5e5a05f0ed.png',
             '融光種凶顎龍': 'https://img.gamewith.jp/img/949f567fd0e7eb332e0c83c27f256783.png',
-            '光稜龍': 'https://img.gamewith.jp/img/32ec5fea3e2f8a3107735420290e708c.png'
+            '光稜龍': 'https://img.gamewith.jp/img/32ec5fea3e2f8a3107735420290e708c.png',
+            '貓蜥龍': 'https://img.gamewith.jp/img/39304b235a92df8a471855a29e7049c6.png',
+            '岩賊龍': 'https://img.gamewith.jp/img/edd3dbd12cdc3389b7788af4ebcf1529.png',
+            '熔岩龍': 'https://img.gamewith.jp/img/e29f535956dec5003c5e71ebc59cbd58.png',
+            '雷狼龍': 'https://img.gamewith.jp/img/36c257408760a6f2ce85e5d71d480c35.png'
         };
 
         const ATTR_ICONS = {
@@ -711,18 +715,19 @@
         // 2. 預設魔物資料庫與狀態變數
         // ==========================================
         const SPECIES_MAP = {
-            '大凶豺龍': '牙龍種', '飛雷龍': '牙龍種', '大凶顎龍': '牙龍種', '慘爪龍': '牙龍種',
+            '大凶豺龍': '牙龍種', '飛雷龍': '牙龍種', '大凶顎龍': '牙龍種', '慘爪龍': '牙龍種', '雷狼龍': '牙龍種',
             '搔鳥': '鳥龍種', '毒妖鳥': '鳥龍種', '眩鳥': '鳥龍種',
             '土砂龍': '獸龍種', '蠻顎龍': '獸龍種', '骨鎚龍': '獸龍種',
             '雌火龍': '飛龍種', '櫻火龍': '飛龍種', '火龍': '飛龍種', '角龍': '飛龍種',
             '黑角龍': '飛龍種', '浮空龍': '飛龍種', '風漂龍': '飛龍種',
-            '泥魚龍': '魚龍種'
+            '泥魚龍': '魚龍種', '熔岩龍': '魚龍種',
+            '岩賊龍': '牙獸種'
         };
 
         const REGION_MONSTER_NAMES = {
             '巨木原野': [
-                '大凶豺龍', '飛雷龍', '大凶顎龍', '搔鳥', '毒妖鳥', '蠻顎龍', '雌火龍', '火龍',
-                '融光種大凶豺龍', '融光種搔鳥', '融光種毒妖鳥', '融光種蠻顎龍', '融光種雌火龍', '融光種火龍', '融光種櫻火龍', '融光種大凶顎龍', '融光種飛雷龍'
+                '大凶豺龍', '飛雷龍', '大凶顎龍', '搔鳥', '毒妖鳥', '蠻顎龍', '雌火龍', '火龍', '雷狼龍',
+                '融光種大凶豺龍', '融光種搔鳥', '融光種毒妖鳥', '融光種蠻顎龍', '融光種雌火龍', '融光種火龍', '融光種大凶顎龍', '融光種飛雷龍'
             ],
             '熱沙平原': [
                 '搔鳥', '毒妖鳥', '土砂龍', '蠻顎龍', '雌火龍', '櫻火龍', '火龍', '角龍', '黑角龍', '泥魚龍',
@@ -733,8 +738,12 @@
                 '融光種大凶豺龍', '融光種搔鳥', '融光種毒妖鳥', '融光種蠻顎龍', '融光種雌火龍', '融光種骨鎚龍', '融光種大凶顎龍', '融光種飛雷龍', '融光種慘爪龍'
             ],
             '瑰麗群島': [
-                '大凶豺龍', '飛雷龍', '慘爪龍', '毒妖鳥', '眩鳥', '蠻顎龍', '櫻火龍', '浮空龍', '風漂龍',
+                '大凶豺龍', '飛雷龍', '慘爪龍', '毒妖鳥', '眩鳥', '蠻顎龍', '櫻火龍', '浮空龍', '風漂龍', '雷狼龍',
                 '融光種大凶豺龍', '融光種毒妖鳥', '融光種蠻顎龍', '融光種風漂龍', '融光種浮空龍', '融光種眩鳥', '融光種慘爪龍', '融光種櫻火龍'
+            ],
+            '熔火湖': [
+                '土砂龍', '蠻顎龍', '櫻火龍', '火龍', '岩賊龍', '熔岩龍',
+                '融光種大凶豺龍', '融光種毒妖鳥', '融光種土砂龍', '融光種蠻顎龍', '融光種櫻火龍', '融光種黑角龍', '融光種慘爪龍', '融光種岩賊龍'
             ]
         };
 
@@ -788,12 +797,277 @@
         let lastPlanSummary = [];
         let isCloudSynced = false;
         let regionHabitats = {
-            '巨木原野': ['巨木原野(預設)'],
-            '熱沙平原': ['熱沙平原(預設)'],
-            '俱朽之淵': ['俱朽之淵(預設)'],
-            '瑰麗群島': ['瑰麗群島(預設)']
+            "俱朽之淵": [
+                "幽黯深谷",
+                "明光湖地"
+            ],
+            "瑰麗群島": [
+                "鹽棘沙洲",
+                "菌岩島"
+            ],
+            "熱沙平原": [
+                "沙嵐綠洲",
+                "大沙海"
+            ],
+            "巨木原野": [
+                "邊野",
+                "沉積泥湖",
+                "雲煙林地"
+            ],
+            "熔火湖": [
+                "嘆息溫泉鄉",
+                "晶岩洞窟",
+                "熾岩峽谷"
+            ]
         };
-        let monsterHabitats = {};
+        let monsterHabitats = {
+            "大凶豺龍": [
+                "鹽棘沙洲",
+                "菌岩島",
+                "邊野",
+                "沉積泥湖"
+            ],
+            "飛雷龍": [
+                "鹽棘沙洲",
+                "菌岩島",
+                "邊野",
+                "雲煙林地"
+            ],
+            "大凶顎龍": [
+                "幽黯深谷",
+                "明光湖地",
+                "沉積泥湖"
+            ],
+            "搔鳥": [
+                "沙嵐綠洲",
+                "邊野",
+                "沉積泥湖"
+            ],
+            "毒妖鳥": [
+                "鹽棘沙洲",
+                "菌岩島",
+                "沙嵐綠洲",
+                "大沙海",
+                "邊野",
+                "沉積泥湖",
+                "雲煙林地"
+            ],
+            "蠻顎龍": [
+                "鹽棘沙洲",
+                "菌岩島",
+                "沙嵐綠洲",
+                "大沙海",
+                "邊野",
+                "沉積泥湖",
+                "雲煙林地",
+                "嘆息溫泉鄉",
+                "晶岩洞窟",
+                "熾岩峽谷"
+            ],
+            "雌火龍": [
+                "沙嵐綠洲",
+                "大沙海",
+                "邊野",
+                "沉積泥湖",
+                "雲煙林地"
+            ],
+            "火龍": [
+                "沙嵐綠洲",
+                "大沙海",
+                "邊野",
+                "沉積泥湖",
+                "雲煙林地",
+                "嘆息溫泉鄉",
+                "晶岩洞窟",
+                "熾岩峽谷"
+            ],
+            "融光種大凶豺龍": [
+                "幽黯深谷",
+                "鹽棘沙洲",
+                "菌岩島",
+                "邊野",
+                "沉積泥湖",
+                "雲煙林地",
+                "嘆息溫泉鄉",
+                "晶岩洞窟"
+            ],
+            "融光種搔鳥": [
+                "幽黯深谷",
+                "明光湖地",
+                "沙嵐綠洲",
+                "邊野",
+                "沉積泥湖",
+                "雲煙林地"
+            ],
+            "融光種毒妖鳥": [
+                "鹽棘沙洲",
+                "明光湖地",
+                "菌岩島",
+                "沙嵐綠洲",
+                "大沙海",
+                "邊野",
+                "沉積泥湖",
+                "雲煙林地",
+                "嘆息溫泉鄉",
+                "晶岩洞窟",
+                "熾岩峽谷"
+            ],
+            "融光種蠻顎龍": [
+                "幽黯深谷",
+                "明光湖地",
+                "鹽棘沙洲",
+                "菌岩島",
+                "沙嵐綠洲",
+                "大沙海",
+                "邊野",
+                "沉積泥湖",
+                "雲煙林地",
+                "嘆息溫泉鄉",
+                "晶岩洞窟",
+                "熾岩峽谷"
+            ],
+            "融光種雌火龍": [
+                "明光湖地",
+                "沙嵐綠洲",
+                "大沙海",
+                "沉積泥湖",
+                "雲煙林地"
+            ],
+            "融光種火龍": [
+                "沙嵐綠洲",
+                "大沙海",
+                "雲煙林地"
+            ],
+            "融光種櫻火龍": [
+                "鹽棘沙洲",
+                "菌岩島",
+                "沙嵐綠洲",
+                "大沙海",
+                "嘆息溫泉鄉",
+                "晶岩洞窟",
+                "熾岩峽谷"
+            ],
+            "融光種大凶顎龍": [
+                "幽黯深谷",
+                "明光湖地",
+                "沉積泥湖"
+            ],
+            "融光種飛雷龍": [
+                "幽黯深谷",
+                "明光湖地",
+                "雲煙林地"
+            ],
+            "土砂龍": [
+                "沙嵐綠洲",
+                "大沙海",
+                "嘆息溫泉鄉"
+            ],
+            "櫻火龍": [
+                "明光湖地",
+                "鹽棘沙洲",
+                "菌岩島",
+                "沙嵐綠洲",
+                "大沙海",
+                "嘆息溫泉鄉",
+                "晶岩洞窟",
+                "熾岩峽谷"
+            ],
+            "角龍": [
+                "幽黯深谷",
+                "沙嵐綠洲",
+                "大沙海"
+            ],
+            "黑角龍": [
+                "大沙海"
+            ],
+            "泥魚龍": [
+                "沙嵐綠洲",
+                "大沙海"
+            ],
+            "融光種泥魚龍": [
+                "大沙海",
+                "沙嵐綠洲"
+            ],
+            "融光種土砂龍": [
+                "沙嵐綠洲",
+                "大沙海",
+                "嘆息溫泉鄉"
+            ],
+            "融光種角龍": [
+                "大沙海"
+            ],
+            "融光種黑角龍": [
+                "大沙海",
+                "嘆息溫泉鄉",
+                "晶岩洞窟",
+                "熾岩峽谷"
+            ],
+            "慘爪龍": [
+                "幽黯深谷",
+                "明光湖地",
+                "菌岩島"
+            ],
+            "骨鎚龍": [
+                "幽黯深谷",
+                "明光湖地"
+            ],
+            "融光種骨鎚龍": [
+                "幽黯深谷",
+                "明光湖地"
+            ],
+            "融光種慘爪龍": [
+                "幽黯深谷",
+                "明光湖地",
+                "菌岩島",
+                "嘆息溫泉鄉",
+                "晶岩洞窟",
+                "熾岩峽谷"
+            ],
+            "眩鳥": [
+                "鹽棘沙洲",
+                "菌岩島"
+            ],
+            "浮空龍": [
+                "鹽棘沙洲",
+                "菌岩島"
+            ],
+            "風漂龍": [
+                "鹽棘沙洲",
+                "菌岩島"
+            ],
+            "融光種風漂龍": [
+                "鹽棘沙洲",
+                "菌岩島"
+            ],
+            "融光種浮空龍": [
+                "鹽棘沙洲",
+                "菌岩島"
+            ],
+            "融光種眩鳥": [
+                "鹽棘沙洲",
+                "菌岩島"
+            ],
+            "岩賊龍": [
+                "嘆息溫泉鄉",
+                "晶岩洞窟",
+                "熾岩峽谷"
+            ],
+            "熔岩龍": [
+                "晶岩洞窟",
+                "熾岩峽谷"
+            ],
+            "雷狼龍": [
+                "菌岩島",
+                "邊野",
+                "沉積泥湖",
+                "雲煙林地"
+            ],
+            "融光種岩賊龍": [
+                "嘆息溫泉鄉",
+                "晶岩洞窟",
+                "熾岩峽谷"
+            ]
+        };
 
         function initDefaultHabitatsIfEmpty() {
             if (!monsterHabitats || Object.keys(monsterHabitats).length === 0) {
@@ -1057,7 +1331,7 @@
                             const url = DEFAULT_MONSTER_IMAGES[sm.name] || `https://placehold.co/64x64/78350f/ffffff?text=${encodeURIComponent(sm.name.slice(0, 2))}`;
                             return `
                                 <span class="inline-flex items-center gap-1.5 bg-mh-bg border border-amber-700/60 px-2 py-1 rounded-lg text-xs font-bold text-amber-200" title="出沒位置：${sm.region}">
-                                    <img src="${url}" alt="${sm.name}" class="w-5 h-5 object-contain rounded" onerror="this.style.display='none'">
+                                    <img src="${url}" alt="${sm.name}" class="w-5 h-5 object-contain rounded" onerror="this.onerror=null;this.src='https://placehold.co/64x64/78350f/ffffff?text=${encodeURIComponent(sm.name.slice(0, 2))}';">
                                     <span>${sm.name}</span>
                                 </span>
                             `;
@@ -1321,7 +1595,7 @@
                                         return `
                                             <div onclick="selectStepMonster(${stepIdx}, '${cand.id}')" class="cursor-pointer select-none rounded-lg p-1.5 transition flex flex-col gap-1 min-w-0 relative ${tileClass}">
                                                 <div class="flex items-center gap-1.5 min-w-0">
-                                                    <img src="${imgUrl}" alt="${cand.name}" class="w-6 h-6 rounded object-contain shrink-0 ${isInFarmingList ? 'ring-1 ring-emerald-400/70 bg-black/30' : ''}">
+                                                    <img src="${imgUrl}" alt="${cand.name}" onerror="this.onerror=null;this.src='https://placehold.co/64x64/1f2937/ffffff?text=${encodeURIComponent(cand.name.slice(0, 2))}';" class="w-6 h-6 rounded object-contain shrink-0 ${isInFarmingList ? 'ring-1 ring-emerald-400/70 bg-black/30' : ''}">
                                                     <span class="min-w-0 flex-1">
                                                         <span class="inline-flex items-center gap-1 flex-wrap">
                                                             <span class="text-sm font-black truncate ${isSelected ? 'text-mh-gold' : (isInFarmingList ? 'text-emerald-200' : '')}">${cand.name}</span>
@@ -1347,7 +1621,7 @@
                             : '';
                         targetSectionHTML = `
                             <div class="mb-1 flex items-center gap-1 bg-mh-card/60 p-1 rounded-lg border ${isChosenWanted ? 'border-emerald-500/60' : 'border-mh-border'}">
-                                <img src="${imgUrl}" alt="${chosenMonster.name}" class="w-6 h-6 rounded object-contain shrink-0">
+                                <img src="${imgUrl}" alt="${chosenMonster.name}" onerror="this.onerror=null;this.src='https://placehold.co/64x64/1f2937/ffffff?text=${encodeURIComponent(chosenMonster.name.slice(0, 2))}';" class="w-6 h-6 rounded object-contain shrink-0">
                                 <div class="min-w-0 flex-1">
                                     <div class="flex items-center flex-wrap gap-1">
                                         <span class="text-base font-black text-white">${chosenMonster.name}</span>
@@ -1546,7 +1820,7 @@
 
         function applyStateData(data) {
             if (!data || typeof data !== 'object') return;
-            if (Array.isArray(data.monsters)) {
+            if (Array.isArray(data.monsters) && data.monsters.length > 0) {
                 monsters = data.monsters;
             } else if (Array.isArray(data.unavail) || Array.isArray(data.customM) || Array.isArray(data.deletedM)) {
                 const unavailSet = new Set(Array.isArray(data.unavail) ? data.unavail : []);
@@ -2257,25 +2531,31 @@
         }
 
         async function init() {
-            // 1. 先從本機快取還原並立即渲染介面
-            loadFromLocalStorage();
-            updateDropdownOptions();
-            handleQuestTypeChange();
-            applyRosterMinimizeUI();
-            applyQuestListMinimizeUI();
-            applyCommMinimizeUI();
-            applyFarmingTargetMinimizeUI();
-            renderRoster();
-            renderQuests();
-            applyFarmingModeUI();
-            initCommissionGrid();
+            try {
+                // 1. 先從本機快取還原並立即渲染介面
+                loadFromLocalStorage();
+                initDefaultHabitatsIfEmpty();
+                updateDropdownOptions();
+                handleQuestTypeChange();
+                applyRosterMinimizeUI();
+                applyQuestListMinimizeUI();
+                applyCommMinimizeUI();
+                applyFarmingTargetMinimizeUI();
+                renderRoster();
+                renderQuests();
+                applyFarmingModeUI();
+                initCommissionGrid();
 
-            // 2. 若已設定 Google Sheets 網址，立即從雲端拉取最新資料並啟動 15 秒背景同步
-            if (gSheetSyncUrl) {
-                await syncFromGoogleSheet(false);
-                startAutoSync();
-            } else {
-                setSyncStatus('local');
+                // 2. 若已設定 Google Sheets 網址，立即從雲端拉取最新資料並啟動 15 秒背景同步
+                if (gSheetSyncUrl) {
+                    await syncFromGoogleSheet(false);
+                    startAutoSync();
+                } else {
+                    setSyncStatus('local');
+                }
+            } catch (err) {
+                console.error('初始化失敗:', err);
+                showToast('初始化時發生錯誤，請按 F12 查看控制台訊息', 'error');
             }
 
             // 省電機制：監聽分頁可見性，切換回前景時自動同步，隱藏至背景時暫停輪詢
