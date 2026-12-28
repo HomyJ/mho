@@ -551,9 +551,27 @@
             </div>
 
             <!-- 區塊 2：魔物圖鑑棲息地勾選 -->
-            <div class="flex items-center justify-between gap-2 shrink-0">
+            <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
                 <div class="text-xs font-bold text-emerald-300">2. 點選每隻魔物擁有的棲息地（自動對應大地區）</div>
-                <input type="text" id="hab-monster-search" oninput="renderHabitatMonsterGrid()" placeholder="搜尋魔物..." class="w-36 sm:w-48 bg-mh-bg border border-gray-600 rounded-lg px-2.5 py-1 text-xs text-white focus:border-mh-gold focus:outline-none">
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="toggleAddHabMonsterForm()" class="px-2.5 py-1 bg-amber-950/90 hover:bg-amber-900 text-amber-200 border border-amber-600/70 rounded-lg text-xs font-bold transition cursor-pointer shrink-0">
+                        + 新增魔物
+                    </button>
+                    <input type="text" id="hab-monster-search" oninput="renderHabitatMonsterGrid()" placeholder="搜尋魔物..." class="w-36 sm:w-48 bg-mh-bg border border-gray-600 rounded-lg px-2.5 py-1 text-xs text-white focus:border-mh-gold focus:outline-none">
+                </div>
+            </div>
+
+            <!-- 快速新增魔物表單 (預設隱藏) -->
+            <div id="hab-add-monster-form" class="hidden bg-mh-bg/90 border border-amber-700/60 rounded-xl p-2.5 shrink-0 flex flex-wrap items-center gap-1.5">
+                <input type="text" id="hab-new-m-name" placeholder="魔物名稱 (如：雷狼龍)" class="flex-1 min-w-[120px] bg-mh-card border border-gray-600 rounded-lg px-2.5 py-1 text-xs text-white focus:border-mh-gold focus:outline-none">
+                <input type="text" id="hab-new-m-species" list="species-datalist" placeholder="種類 (如：牙龍種)" class="flex-1 min-w-[100px] bg-mh-card border border-gray-600 rounded-lg px-2.5 py-1 text-xs text-white focus:border-mh-gold focus:outline-none">
+                <label class="flex items-center gap-1 text-xs text-purple-300 font-bold bg-purple-950/40 border border-purple-800/60 rounded-lg px-2 py-1 cursor-pointer select-none">
+                    <input type="checkbox" id="hab-new-m-radiant" class="accent-purple-500">
+                    融光種
+                </label>
+                <button type="button" onclick="addMonsterInHabitatModal()" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs transition cursor-pointer shrink-0">
+                    確認加入
+                </button>
             </div>
 
             <div id="habitat-monster-list" class="flex-1 overflow-y-auto space-y-1.5 pr-1 min-h-[160px]"></div>
@@ -2404,6 +2422,59 @@
             renderHabitatMonsterGrid();
         }
 
+        function toggleAddHabMonsterForm() {
+            const form = document.getElementById('hab-add-monster-form');
+            if (!form) return;
+            form.classList.toggle('hidden');
+            if (!form.classList.contains('hidden')) {
+                document.getElementById('hab-new-m-name')?.focus();
+            }
+        }
+
+        function addMonsterInHabitatModal() {
+            const nameInput = document.getElementById('hab-new-m-name');
+            const speciesInput = document.getElementById('hab-new-m-species');
+            const radiantInput = document.getElementById('hab-new-m-radiant');
+
+            const name = (nameInput?.value || '').trim();
+            const species = (speciesInput?.value || '').trim();
+            const isRadiant = Boolean(radiantInput?.checked);
+
+            if (!name || !species) {
+                showToast('請輸入魔物名稱與種類', 'error');
+                return;
+            }
+            if (monsters.some(m => m.name === name)) {
+                showToast(`「${name}」已在圖鑑列表中`, 'info');
+                return;
+            }
+
+            const defaultRegion = Object.keys(regionHabitats)[0] || '巨木原野';
+            monsters.unshift({
+                id: 'mc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                name,
+                region: defaultRegion,
+                species,
+                isRadiant,
+                available: true,
+                imgUrl: ''
+            });
+            monsterHabitats[name] = [];
+
+            if (nameInput) nameInput.value = '';
+            if (speciesInput) speciesInput.value = '';
+            if (radiantInput) radiantInput.checked = false;
+
+            const searchInput = document.getElementById('hab-monster-search');
+            if (searchInput) searchInput.value = '';
+
+            recordHistory(`於圖鑑新增魔物：${name}（${species}）`);
+            saveState();
+            updateDropdownOptions();
+            renderHabitatMonsterGrid();
+            showToast(`已新增「${name}」至列表最上方，請勾選棲息地後按「套用至今日地圖」`, 'success');
+        }
+
         function renderHabitatMonsterGrid() {
             const container = document.getElementById('habitat-monster-list');
             if (!container) return;
@@ -3279,6 +3350,8 @@
         window.addHabitatDef = addHabitatDef;
         window.removeHabitatDef = removeHabitatDef;
         window.toggleMonsterHabitat = toggleMonsterHabitat;
+        window.toggleAddHabMonsterForm = toggleAddHabMonsterForm;
+        window.addMonsterInHabitatModal = addMonsterInHabitatModal;
         window.renderHabitatMonsterGrid = renderHabitatMonsterGrid;
         window.applyHabitatToMapMonsters = applyHabitatToMapMonsters;
         window.copyHabitatJSON = copyHabitatJSON;
